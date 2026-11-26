@@ -16,6 +16,9 @@ class AppError(Exception):
         self.message = message
 
 
+_LOCATIONS = {"body", "query", "path", "header", "cookie"}
+
+
 def _body(code: str, message: str, **extra) -> dict:
     return {"error": {"code": code, "message": message, **extra}}
 
@@ -27,9 +30,12 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(request: Request, exc: RequestValidationError):
-        fields = {
-            ".".join(str(p) for p in err["loc"]): err["msg"] for err in exc.errors()
-        }
+        fields: dict[str, str] = {}
+        for err in exc.errors():
+            loc = err["loc"]
+            if loc and loc[0] in _LOCATIONS:
+                loc = loc[1:]
+            fields.setdefault(".".join(str(p) for p in loc), err["msg"])
         return JSONResponse(
             _body("validation_error", "Request validation failed", fields=fields),
             status_code=422,

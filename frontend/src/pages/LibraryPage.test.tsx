@@ -92,6 +92,20 @@ describe("LibraryPage", () => {
     expect(document.activeElement).toBe(input);
   });
 
+  it("shows a 422 field message next to the name input", async () => {
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? json(422, { error: { code: "validation_error", message: "Request validation failed", fields: { name: "Too long" } } })
+        : json(200, [subject(1, "Biology")]),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Biology");
+    await user.click(screen.getByRole("button", { name: "New subject" }));
+    await user.type(screen.getByRole("textbox", { name: "Subject name" }), "X{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too long");
+  });
+
   it("returns focus to the New subject button after creating a subject", async () => {
     let created = false;
     fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {

@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_create_list_rename_delete(client):
     r = client.post("/api/subjects", json={"name": "  Operating Systems  "})
     assert r.status_code == 201
@@ -78,3 +81,10 @@ def test_subjects_survive_restart(settings):
         c.post("/api/subjects", json={"name": "Networks"})
     with TestClient(create_app(settings)) as c:
         assert [x["name"] for x in c.get("/api/subjects").json()] == ["Networks"]
+
+
+@pytest.mark.parametrize("payload", [{"name": 5}, {}])
+def test_invalid_subject_body_reports_name_field(client, payload):
+    r = client.post("/api/subjects", json=payload)
+    assert r.status_code == 422
+    assert "name" in r.json()["error"]["fields"]

@@ -41,7 +41,7 @@ def test_validation_error_lists_failing_fields(settings):
     assert r.status_code == 422
     err = r.json()["error"]
     assert err["code"] == "validation_error"
-    assert "body.qty" in err["fields"]
+    assert "qty" in err["fields"]
 
 
 def test_unhandled_exception_is_generic_500(settings):
@@ -50,3 +50,27 @@ def test_unhandled_exception_is_generic_500(settings):
     assert r.status_code == 500
     assert r.json()["error"]["code"] == "internal_error"
     assert "boom" not in r.text
+
+
+def test_validation_field_keys_drop_location_and_nest(settings):
+    class Inner(BaseModel):
+        b: int
+
+    class Outer(BaseModel):
+        a: Inner
+
+    app = make_app(settings)
+
+    @app.post("/api/_nested")
+    def nested(body: Outer):
+        return body
+
+    @app.post("/api/_list")
+    def listed(body: list[int]):
+        return body
+
+    with TestClient(app) as c:
+        nested_fields = c.post("/api/_nested", json={"a": {"b": "x"}}).json()["error"]["fields"]
+        list_fields = c.post("/api/_list", json=[1, "x"]).json()["error"]["fields"]
+    assert "a.b" in nested_fields
+    assert "1" in list_fields
