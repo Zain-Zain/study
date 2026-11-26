@@ -1,7 +1,11 @@
+from pathlib import Path
+
 from sqlalchemy import func, select
 
-from app.jobs.queue import run_pending_jobs
+from app.jobs.errors import READ_ERROR
+from app.jobs.queue import HANDLERS, run_pending_jobs
 from app.models import Lecture, Slide
+from app.services import lecture_processing
 from app.services.storage import lecture_dir, slides_dir, source_path
 from tests.lecture_seed import four_page_pdf, lecture_state, seed_lecture
 
@@ -116,3 +120,69 @@ def test_lecture_deleted_mid_processing(factory, settings, tmp_path):
         )
         assert db.get(Lecture, lecture_id) is None
     assert not directory.exists()
+
+
+def test_failure_before_the_loop_still_fails_the_lecture(
+    factory, settings, tmp_path, monkeypatch
+):
+    lecture_id, job_id = seed_lecture(
+        factory, settings, four_page_pdf(tmp_path / "a.pdf")
+    )
+
+    def boom(self, *args, **kwargs):
+        raise OSError("read-only filesystem")
+
+    monkeypatch.setattr(Path, "mkdir", boom)
+    run_pending_jobs(factory, settings)
+
+    lecture, job, _ = lecture_state(factory, lecture_id, job_id)
+    assert lecture.status == "failed"
+    assert lecture.error == READ_ERROR
+    assert job.status == "failed"
+    assert job.error == "read-only filesystem"
+
+
+def test_handler_failure_fails_the_lecture_and_names_the_exception(
+    factory, settings, tmp_path, monkeypatch
+):
+    lecture_id, job_id = seed_lecture(
+        factory, settings, four_page_pdf(tmp_path / "a.pdf")
+    )
+
+    def handler(db, settings, job, should_stop):
+        raise RuntimeError()
+
+    monkeypatch.setitem(HANDLERS, "extract_lecture", handler)
+    run_pending_jobs(factory, settings)
+
+    lecture, job, _ = lecture_state(factory, lecture_id, job_id)
+    assert lecture.status == "failed"
+    assert lecture.error == READ_ERROR
+    assert job.status == "failed"
+    assert job.error == "RuntimeError"
+
+
+def test_missing_pages_add_a_warning_and_still_reach_ready(
+    factory, settings, tmp_path, monkeypatch
+):
+    lecture_id, job_id = seed_lecture(
+        factory, settings, four_page_pdf(tmp_path / "a.pdf")
+    )
+    real_render = lecture_processing.render_pages
+
+    def short_render(path, out_dir):
+        results = list(real_render(path, out_dir))
+        yield from results[:-1]
+
+    monkeypatch.setattr(lecture_processing, "render_pages", short_render)
+    run_pending_jobs(factory, settings)
+
+    lecture, job, count = lecture_state(factory, lecture_id, job_id)
+    assert lecture.status == "ready"
+    assert count == 3
+    assert job.status == "done"
+    assert lecture.warnings[-1] == {
+        "slide": None,
+        "code": "pages_missing",
+        "message": "Only 3 of 4 slides could be read.",
+    }

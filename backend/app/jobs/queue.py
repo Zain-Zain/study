@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 from app.db import utcnow
+from app.jobs.errors import READ_ERROR, error_text
 from app.models import Job, Lecture
 
 logger = logging.getLogger(__name__)
@@ -77,6 +78,10 @@ def _fail_job(db: Session, job_id: int, error: str) -> None:
     job.status = "failed"
     job.error = error
     job.finished_at = utcnow()
+    lecture = db.get(Lecture, job.lecture_id) if job.lecture_id else None
+    if lecture is not None and lecture.status in ("queued", "processing"):
+        lecture.status = "failed"
+        lecture.error = READ_ERROR
     db.commit()
 
 
@@ -112,7 +117,7 @@ def run_pending_jobs(
                 _requeue_job(db, job_id)
             except Exception as exc:
                 logger.exception("job %s failed", job_id)
-                _fail_job(db, job_id, str(exc))
+                _fail_job(db, job_id, error_text(exc))
     return ran
 
 

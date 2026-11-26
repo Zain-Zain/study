@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db import utcnow
+from app.jobs.errors import READ_ERROR, error_text
 from app.models import Job, Lecture, Slide
 from app.pdf.extract import extract_pages
 from app.pdf.render import render_pages
@@ -19,14 +20,12 @@ from app.services.storage import (
 
 logger = logging.getLogger(__name__)
 
-READ_ERROR = "We couldn't read this PDF. Try uploading it again."
-
 
 def _exists(db: Session, lecture_id: int) -> bool:
     return db.scalar(select(Lecture.id).where(Lecture.id == lecture_id)) is not None
 
 
-def _warning(code: str, number: int, message: str) -> dict:
+def _warning(code: str, number: int | None, message: str) -> dict:
     return {"code": code, "slide": number, "message": message}
 
 
@@ -43,18 +42,18 @@ def process_lecture(
     directory = lecture_dir(settings.uploads_dir, lecture.user_id, lecture.storage_key)
     user_id = lecture.user_id
 
-    lecture.status = "processing"
-    lecture.error = None
-    db.execute(delete(Slide).where(Slide.lecture_id == lecture_id))
-    job.progress_total = lecture.page_count
-    job.progress_done = 0
-    db.commit()
-
     warnings: list[dict] = []
+    produced = 0
     src = source_path(directory)
     out = slides_dir(directory)
-    out.mkdir(parents=True, exist_ok=True)
     try:
+        lecture.status = "processing"
+        lecture.error = None
+        db.execute(delete(Slide).where(Slide.lecture_id == lecture_id))
+        job.progress_total = lecture.page_count
+        job.progress_done = 0
+        db.commit()
+        out.mkdir(parents=True, exist_ok=True)
         with (
             closing(extract_pages(src)) as pages,
             closing(render_pages(src, out)) as renders,
@@ -75,6 +74,7 @@ def process_lecture(
                         has_image=render.ok,
                     )
                 )
+                produced = number
                 job.progress_done = number
                 db.commit()
                 if page.error:
@@ -105,6 +105,15 @@ def process_lecture(
                     remove_lecture_dir(directory)
                     return
 
+        total = lecture.page_count
+        if produced < total:
+            warnings.append(
+                _warning(
+                    "pages_missing",
+                    None,
+                    f"Only {produced} of {total} slides could be read.",
+                )
+            )
         lecture.warnings = warnings
         lecture.status = "ready"
         lecture.error = None
@@ -121,10 +130,15 @@ def process_lecture(
         logger.exception("processing lecture %s failed", lecture_id)
         lecture = db.get(Lecture, lecture_id, populate_existing=True)
         job = db.get(Job, job_id, populate_existing=True)
-        lecture.status = "failed"
-        lecture.error = READ_ERROR
+        if lecture is not None:
+            lecture.status = "failed"
+            lecture.error = READ_ERROR
         if job is not None:
             job.status = "failed"
-            job.error = str(exc) or type(exc).__name__
+            job.error = error_text(exc)
             job.finished_at = utcnow()
-        db.commit()
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise  # run_pending_jobs fails the job and its lecture
