@@ -121,3 +121,36 @@ def portrait_page() -> PageBuilder:
         c.drawString(50, PORTRAIT[1] - 80, "Portrait page")
 
     return build
+
+
+def bullet_above_title_page(title: str, bullet: str) -> PageBuilder:
+    """A bullet at the top of the page set larger than the title below it."""
+
+    def build(c: Canvas) -> None:
+        c.setFont("Vera", 44)
+        c.drawString(50, LANDSCAPE[1] - 50, f"\u2022 {bullet}")
+        c.setFont("Helvetica-Bold", 30)
+        c.drawString(50, LANDSCAPE[1] - 125, title)
+        c.setFont("Vera", 20)
+        for i, text in enumerate(["Something else entirely", "More body text here", "Even more text"]):
+            c.drawString(60, LANDSCAPE[1] - 220 - 40 * i, f"\u2022 {text}")
+
+    return build
+
+
+def sparse_grid_page(paragraph: Sequence[str]) -> PageBuilder:
+    """A drawn 2x2 grid with one filled cell, over which a paragraph is written."""
+
+    def build(c: Canvas) -> None:
+        c.setFont("Helvetica", 20)
+        x0, top, col_w, row_h = 80, LANDSCAPE[1] - 120, 400, 150
+        for r in range(2):
+            for k in range(2):
+                c.rect(x0 + k * col_w, top - (r + 1) * row_h, col_w, row_h)
+        c.drawString(x0 + 10, top - 30, "Key")
+        y = top - 70
+        for line in paragraph:
+            c.drawString(x0 + 10, y, line)
+            y -= 26
+
+    return build

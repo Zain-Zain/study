@@ -64,3 +64,14 @@ def test_classification_structure(classification):
 def test_classification_needs_vision(classification):
     assert all(_flags(classification, {11, 12, 13, 14, 15}).values())
     assert not any(_flags(classification, {8, 17, 48, 50}).values())
+
+
+def test_classification_slide_35_keeps_text_and_real_tables(classification):
+    blocks = classification[34].blocks
+    assert blocks[0] == {
+        "type": "heading",
+        "text": "Example: Logistic Regression by Stochastic Gradient Descent",
+    }
+    assert any(b["type"] != "table" and "We first determine" in b["text"] for b in blocks)
+    for table in (b for b in blocks if b["type"] == "table"):
+        assert all(any(cell for cell in row) for row in table["rows"])

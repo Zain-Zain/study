@@ -4,6 +4,8 @@ import pytest
 
 from app.pdf.extract import extract_pages, needs_vision
 from tests.pdf_factory import (
+    bullet_above_title_page,
+    sparse_grid_page,
     blank_page,
     code_page,
     image_only_page,
@@ -111,3 +113,17 @@ def test_slide_text_format(tmp_path: Path):
     assert page.text == (
         "Gradient Descent\n- Learning rate controls step size\n  - Too large diverges"
     )
+
+
+def test_bullet_box_is_never_the_heading(tmp_path: Path):
+    page = _page(tmp_path, bullet_above_title_page("Real Title", "Big bullet"))
+    headings = [b for b in page.blocks if b["type"] == "heading"]
+    assert [h["text"] for h in headings] == ["Real Title"]
+    assert "Big bullet" in [b["text"] for b in _bullets(page)]
+
+
+def test_text_over_sparse_grid_is_kept(tmp_path: Path):
+    lines = ["Gradient descent updates every weight", "using the slope of the loss surface"]
+    page = _page(tmp_path, sparse_grid_page(lines))
+    assert "Gradient descent updates every weight" in page.text
+    assert "using the slope of the loss surface" in page.text

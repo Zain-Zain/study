@@ -20,6 +20,11 @@ HEADING_ZONE = 0.25
 HEADING_RATIO = 1.15
 MONO_SHARE = 0.6
 BOX_JOIN_GAP_PT = 6
+CONTINUATION_MAX_INDENT_PT = 80
+MIN_TABLE_ROWS = 2
+MIN_TABLE_COLS = 2
+MIN_TABLE_FILL = 0.5
+TABLE_TEXT_SHARE = 0.8
 
 
 @dataclass(frozen=True)
@@ -95,9 +100,8 @@ def _extract_page(page) -> PageExtract:
     boxes = page.objects.get("textboxhorizontal", [])
     all_lines = page.objects.get("textlinehorizontal", [])
 
-    tables = page.find_tables()
-    table_bboxes = [t.bbox for t in tables]
-    kept = [b for b in boxes if not any(_centre_in(b, tb) for tb in table_bboxes)]
+    tables = _real_tables(page)
+    kept = [b for b in boxes if not any(_covered_by_table(b, t) for t in tables)]
 
     box_chars = {id(b): [c for c in chars if _centre_in(c, _box_bbox(b))] for b in kept}
     box_lines: dict[int, list[dict]] = {id(b): [] for b in kept}
@@ -121,10 +125,7 @@ def _extract_page(page) -> PageExtract:
     blocks: list[dict] = []
     open_bullet: _OpenBullet | None = None
     table_blocks = sorted(
-        (
-            (t.bbox[1], {"type": "table", "text": "", "rows": _clean_rows(t.extract())})
-            for t in tables
-        ),
+        ((bbox[1], {"type": "table", "text": "", "rows": rows}) for bbox, rows in tables),
         key=lambda item: item[0],
     )
     for box in kept:
@@ -166,15 +167,26 @@ def _find_heading(page, kept: list[dict], box_chars: dict, chars: list[dict]) ->
         sized = [c["size"] for c in box_chars[id(b)] if c["text"].strip()]
         return max(sized) if sized else 0
 
+    def eligible(b: dict) -> bool:
+        return not _is_mono(box_chars[id(b)]) and not BULLET_RE.match(b["text"].strip() + " ")
+
     if len(kept) == 1:
         only = kept[0]
-        return only if box_size(only) > 0 and not _is_mono(box_chars[id(only)]) else None
+        return only if box_size(only) > 0 and eligible(only) else None
     zone = page.bbox[1] + (page.bbox[3] - page.bbox[1]) * HEADING_ZONE
-    candidates = [b for b in kept if b["top"] <= zone and not _is_mono(box_chars[id(b)])]
+    candidates = [b for b in kept if b["top"] <= zone and eligible(b)]
     if not candidates:
         return None
     best = max(candidates, key=box_size)
     return best if box_size(best) >= HEADING_RATIO * median else None
+
+
+def _continues(line: dict, bullet_x0: float, bullet_bottom: float) -> bool:
+    """Is this line (first of a new box) the wrapped tail of the bullet above it?"""
+    return (
+        0 < line["x0"] - bullet_x0 <= CONTINUATION_MAX_INDENT_PT
+        and abs(line["top"] - bullet_bottom) <= BOX_JOIN_GAP_PT
+    )
 
 
 @dataclass
@@ -207,7 +219,7 @@ def _text_blocks(
         if not text:
             continue
         match = BULLET_RE.match(text + " ")
-        if first and bullet is not None and (match or ln["top"] - bottom > BOX_JOIN_GAP_PT):
+        if first and bullet is not None and (match or not _continues(ln, bullet_x0, bottom)):
             bullet = None  # a carried bullet only continues into an adjacent, glyph-less line
         first = False
         if match:
@@ -231,6 +243,33 @@ def _text_blocks(
 
 def _clean_rows(rows: list[list[str | None]]) -> list[list[str]]:
     return [[(cell or "").strip() for cell in row] for row in rows]
+
+
+def _real_tables(page) -> list[tuple[tuple[float, float, float, float], list[list[str]]]]:
+    """Tables worth keeping: all-empty rows removed, then at least 2 rows, 2 columns and
+    half the cells filled. Sparse or false grids are discarded so their text stays as text."""
+    found = []
+    for table in page.find_tables():
+        rows = [r for r in _clean_rows(table.extract()) if any(r)]
+        cells = [c for r in rows for c in r]
+        if len(rows) < MIN_TABLE_ROWS or max((len(r) for r in rows), default=0) < MIN_TABLE_COLS:
+            continue
+        if sum(1 for c in cells if c) / len(cells) < MIN_TABLE_FILL:
+            continue
+        found.append((table.bbox, rows))
+    return found
+
+
+def _covered_by_table(box: dict, table) -> bool:
+    """A box is table text only if it sits in the table and its words are in the cells."""
+    bbox, rows = table
+    if not _centre_in(box, bbox):
+        return False
+    box_words = box["text"].split()
+    if not box_words:
+        return True
+    cell_words = {w for row in rows for cell in row for w in cell.split()}
+    return sum(1 for w in box_words if w in cell_words) / len(box_words) >= TABLE_TEXT_SHARE
 
 
 def _block_text(block: dict) -> str:
