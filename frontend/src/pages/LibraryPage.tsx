@@ -1,10 +1,12 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { Button } from "../components/ui/Button";
+import { fieldMessage } from "../components/ui/fieldMessage";
+import { NameForm } from "../components/ui/NameForm";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
 import { Spinner } from "../components/ui/Spinner";
-import { ApiError } from "../services/api";
 import {
   useCreateSubject,
   useDeleteSubject,
@@ -13,71 +15,6 @@ import {
 } from "../services/subjects";
 import type { Subject } from "../types/api";
 import { PageHeader } from "./PageHeader";
-
-function fieldMessage(error: unknown): string | null {
-  if (!error) return null;
-  if (error instanceof ApiError) return error.fields?.name ?? error.message;
-  return "Something went wrong. Try again.";
-}
-
-interface NameFormProps {
-  label: string;
-  submitLabel: string;
-  initial?: string;
-  pending: boolean;
-  error: unknown;
-  onSubmit: (name: string) => void;
-  onCancel: () => void;
-  onEdit: () => void;
-}
-
-function NameForm({ label, submitLabel, initial = "", pending, error, onSubmit, onCancel, onEdit }: NameFormProps) {
-  const [value, setValue] = useState(initial);
-  const errorId = useId();
-  const message = fieldMessage(error);
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const name = value.trim();
-    if (name) onSubmit(name);
-  }
-  function handleKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape") onCancel();
-  }
-
-  return (
-    <form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="w-full">
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          autoFocus
-          aria-label={label}
-          aria-invalid={message ? true : undefined}
-          aria-describedby={message ? errorId : undefined}
-          value={value}
-          maxLength={120}
-          readOnly={pending}
-          aria-busy={pending || undefined}
-          onChange={(e) => {
-            setValue(e.target.value);
-            onEdit();
-          }}
-          className="min-w-0 flex-1 rounded-sm border border-line bg-paper px-2.5 py-1.5 text-sm aria-invalid:border-danger"
-        />
-        <Button type="submit" variant="primary" disabled={pending || !value.trim()}>
-          {submitLabel}
-        </Button>
-        <Button onClick={onCancel} disabled={pending}>
-          Cancel
-        </Button>
-      </div>
-      {message ? (
-        <p id={errorId} role="alert" className="mt-1.5 text-sm text-danger">
-          {message}
-        </p>
-      ) : null}
-    </form>
-  );
-}
 
 function SubjectRow({
   subject,
@@ -157,7 +94,12 @@ function SubjectRow({
 
   return (
     <li className="flex items-center justify-between gap-3 px-4 py-2.5">
-      <span className="min-w-0 break-words font-medium">{subject.name}</span>
+      <Link
+        to={`/library/subjects/${subject.id}`}
+        className="min-w-0 break-words font-medium hover:text-accent hover:underline"
+      >
+        {subject.name}
+      </Link>
       <div className="flex shrink-0 gap-1">
         <Button
           ref={renameBtn}

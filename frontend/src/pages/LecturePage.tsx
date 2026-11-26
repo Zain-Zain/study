@@ -1,0 +1,167 @@
+import { Pencil, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Breadcrumb } from "../components/layout/Breadcrumb";
+import { LectureStatus } from "../components/lectures/LectureStatus";
+import { SlideList } from "../components/lectures/SlideList";
+import { Button } from "../components/ui/Button";
+import { ErrorNotice } from "../components/ui/ErrorNotice";
+import { fieldMessage } from "../components/ui/fieldMessage";
+import { NameForm } from "../components/ui/NameForm";
+import { Spinner } from "../components/ui/Spinner";
+import { ApiError } from "../services/api";
+import {
+  useDeleteLecture,
+  useLecture,
+  useRenameLecture,
+  useSlides,
+  useSubject,
+} from "../services/lectures";
+import type { LectureDetail } from "../types/api";
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function LectureTitle({ lecture }: { lecture: LectureDetail }) {
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
+  const rename = useRenameLecture();
+  const remove = useDeleteLecture();
+
+  function back() {
+    setMode("view");
+    rename.reset();
+    remove.reset();
+  }
+
+  if (mode === "rename") {
+    return (
+      <NameForm
+        label="Lecture title"
+        submitLabel="Save"
+        initial={lecture.title}
+        pending={rename.isPending}
+        error={rename.error}
+        onEdit={() => rename.reset()}
+        onCancel={back}
+        onSubmit={(title) =>
+          title === lecture.title ? back() : rename.mutate({ id: lecture.id, title }, { onSuccess: back })
+        }
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="min-w-0 break-words font-serif text-2xl font-semibold tracking-tight">{lecture.title}</h1>
+        <div className="flex shrink-0 gap-1">
+          <Button variant="ghost" aria-label="Rename lecture" onClick={() => setMode("rename")} className="!px-2">
+            <Pencil aria-hidden className="size-4" />
+          </Button>
+          <Button variant="ghost" aria-label="Delete lecture" onClick={() => setMode("delete")} className="!px-2">
+            <Trash2 aria-hidden className="size-4" />
+          </Button>
+        </div>
+      </div>
+      {mode === "delete" ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-paper-2 px-4 py-2.5">
+          <p role="alert" className="text-sm">
+            Delete '{lecture.title}'? This can't be undone.
+            {remove.error ? <span className="mt-1 block text-danger">{fieldMessage(remove.error)}</span> : null}
+          </p>
+          <div className="flex gap-2">
+            <Button
+              variant="danger"
+              disabled={remove.isPending}
+              onClick={() =>
+                remove.mutate(
+                  { id: lecture.id, subjectId: lecture.subject_id },
+                  { onSuccess: () => navigate(`/library/subjects/${lecture.subject_id}`) },
+                )
+              }
+            >
+              Delete
+            </Button>
+            <Button autoFocus disabled={remove.isPending} onClick={back}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export default function LecturePage() {
+  const lectureId = Number(useParams().lectureId);
+  const notice = (useLocation().state as { notice?: string } | null)?.notice;
+  const lecture = useLecture(lectureId);
+  const subject = useSubject(lecture.data?.subject_id);
+  const slides = useSlides(lectureId, lecture.data?.status === "ready");
+
+  if (lecture.error instanceof ApiError && lecture.error.status === 404) {
+    return (
+      <p className="text-sm">
+        This lecture doesn't exist.{" "}
+        <Link to="/library" className="text-accent underline">
+          Back to Library
+        </Link>
+      </p>
+    );
+  }
+  if (lecture.isError) return <ErrorNotice error={lecture.error} />;
+  if (lecture.isPending) return <Spinner label="Loading lecture" />;
+
+  const data = lecture.data;
+  return (
+    <>
+      <Breadcrumb
+        items={[
+          { label: "Library", to: "/library" },
+          { label: subject.data?.name ?? "Subject", to: `/library/subjects/${data.subject_id}` },
+          { label: data.title },
+        ]}
+      />
+      {notice ? (
+        <p role="status" className="mb-3 rounded-sm border border-line bg-paper-2 px-3 py-2 text-sm">
+          {notice}
+        </p>
+      ) : null}
+      <div className="mb-6 border-b border-line pb-3">
+        <LectureTitle lecture={data} />
+        <div className="mt-2">
+          <LectureStatus lecture={data} />
+        </div>
+      </div>
+
+      {data.status === "ready" ? (
+        <>
+          <p className="text-sm">
+            {plural(data.page_count, "slide", "slides")} · {data.needs_vision_count}{" "}
+            {data.needs_vision_count === 1 ? "needs" : "need"} image reading
+          </p>
+          <p className="mt-1 mb-4 max-w-prose text-sm text-ink-muted">
+            Slides that need image reading are mostly screenshots or diagrams. Reading them with Claude arrives in
+            Phase 4; until then their text is missing from cards and search.
+          </p>
+          {data.warnings.length > 0 ? (
+            <details className="mb-4 rounded-sm border border-line px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-medium">Warnings ({data.warnings.length})</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {data.warnings.map((w, i) => (
+                  <li key={i}>{w.message}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          <h2 className="sr-only">Slides</h2>
+          {slides.isPending ? <Spinner label="Loading slides" /> : null}
+          {slides.isError ? <ErrorNotice error={slides.error} /> : null}
+          {slides.data ? <SlideList lectureId={lectureId} slides={slides.data} /> : null}
+        </>
+      ) : null}
+    </>
+  );
+}

@@ -157,4 +157,13 @@ describe("LibraryPage", () => {
     renderPage();
     expect(await screen.findByText("Can't reach the server")).toBeInTheDocument();
   });
+
+  it("subject name links to subject page", async () => {
+    fetchMock.mockResolvedValue(json(200, [subject(3, "Biology")]));
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Biology" })).toHaveAttribute(
+      "href",
+      "/library/subjects/3",
+    );
+  });
 });
