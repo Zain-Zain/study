@@ -306,3 +306,64 @@ def test_delete_lecture_removes_files(client, settings, pdf_bytes):
     assert r.status_code == 204 and r.content == b""
     assert not folders[0].exists()
     assert client.get(f"/api/lectures/{lid}").status_code == 404
+
+
+def test_streamed_oversize_body_without_content_length_rejected(settings):
+    custom = settings.model_copy(update={"max_upload_bytes": 1000})
+
+    def body():
+        for _ in range(3):
+            yield b"x" * (1024 * 1024)
+
+    with TestClient(create_app(custom)) as client:
+        sid = make_subject(client)
+        request = client.build_request(
+            "POST",
+            f"/api/subjects/{sid}/lectures",
+            content=body(),
+            headers={"content-type": "multipart/form-data; boundary=zzz"},
+        )
+        assert "content-length" not in request.headers
+        r = client.send(request)
+        assert r.status_code == 413
+        assert r.json()["error"]["code"] == "file_too_large"
+    assert uploaded_files(settings) == []
+
+
+def test_concurrent_duplicate_returns_existing_lecture(client, settings, pdf_bytes, monkeypatch):
+    from app.services import lectures as service
+
+    sid = make_subject(client)
+    first = upload(client, sid, pdf_bytes).json()
+    real = service._existing
+    calls = []
+
+    def blind_once(*args, **kwargs):
+        calls.append(1)
+        return None if len(calls) == 1 else real(*args, **kwargs)
+
+    monkeypatch.setattr(service, "_existing", blind_once)
+    r = upload(client, sid, pdf_bytes)
+    assert r.status_code == 200
+    assert r.json()["reused"] is True and r.json()["id"] == first["id"]
+    assert len(calls) == 2
+    assert len(list(settings.uploads_dir.rglob("source.pdf"))) == 1
+    assert len([p for p in settings.uploads_dir.glob("*/*") if p.is_dir()]) == 1
+    assert list((settings.uploads_dir / "tmp").iterdir()) == []
+
+
+def test_commit_failure_cleans_up_files(client, settings, pdf_bytes, monkeypatch):
+    sid = make_subject(client)
+
+    def boom(self):
+        raise RuntimeError("disk on fire")
+
+    monkeypatch.setattr(Session, "commit", boom)
+    with pytest.raises(RuntimeError, match="disk on fire"):
+        upload(client, sid, pdf_bytes)
+    monkeypatch.undo()
+    assert uploaded_files(settings) == []
+    assert [p for p in settings.uploads_dir.glob("*/*") if p.is_dir() and p.name != "tmp"] == []
+    assert list((settings.uploads_dir / "tmp").iterdir()) == []
+    with client.app.state.session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(Lecture)) == 0
