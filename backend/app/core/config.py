@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-haiku-5-5"
     app_monthly_budget_usd: float = 5.0
     user_monthly_budget_usd: float = 0.25
+    max_upload_bytes: int = 26214400
+    max_pdf_pages: int = 150
+    jobs_worker_enabled: bool = True
+    jobs_poll_interval_s: float = 0.5
     log_level: str = "INFO"
 
     @field_validator("anthropic_api_key", mode="before")

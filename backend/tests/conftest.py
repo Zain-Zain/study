@@ -14,6 +14,7 @@ def settings(tmp_path):
         database_url=f"sqlite:///{tmp_path}/app.db",
         uploads_dir=tmp_path / "uploads",
         anthropic_api_key=None,
+        jobs_worker_enabled=False,
     )
 
 
