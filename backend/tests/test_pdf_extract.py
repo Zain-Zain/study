@@ -4,12 +4,12 @@ import pytest
 
 from app.pdf.extract import extract_pages, needs_vision
 from tests.pdf_factory import (
-    bullet_above_title_page,
-    sparse_grid_page,
     blank_page,
+    bullet_above_title_page,
     code_page,
     image_only_page,
     make_pdf,
+    sparse_grid_page,
     table_page,
     text_page,
     two_column_page,
