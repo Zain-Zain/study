@@ -1,14 +1,15 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import text
 
+from app.core.config import Settings
 from app.core.errors import AppError
+from app.deps import get_app_settings
 
 router = APIRouter()
 
 
 @router.get("/health")
-def health(request: Request) -> dict:
-    settings = request.app.state.settings
+def health(request: Request, settings: Settings = Depends(get_app_settings)) -> dict:  # noqa: B008
     try:
         with request.app.state.engine.connect() as conn:
             conn.execute(text("SELECT 1"))
