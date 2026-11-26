@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
+from app.pdf._pdfium import PDFIUM_LOCK
+
 FULL_EDGE = 1280
 THUMB_EDGE = 320
 
@@ -15,21 +17,36 @@ class RenderResult:
     error: str | None = None
 
 
+def _render_page(document: pdfium.PdfDocument, index: int):
+    """Render one page to an independent PIL image; every pdfium object is closed on return."""
+    with PDFIUM_LOCK:
+        page = document[index]
+        try:
+            width, height = page.get_size()
+            bitmap = page.render(scale=FULL_EDGE / max(width, height))
+            try:
+                return bitmap.to_pil().copy()
+            finally:
+                bitmap.close()
+        finally:
+            page.close()
+
+
 def render_pages(path: Path, out_dir: Path) -> Iterator[RenderResult]:
-    """Write ``{n:03d}.png`` and ``{n:03d}-thumb.png`` per page; one bad page doesn't stop the rest."""
-    document = pdfium.PdfDocument(path)
+    """Write ``{n:03d}.png`` and ``{n:03d}-thumb.png`` per page; one bad page doesn't stop the rest.
+
+    pdfium is only touched while holding PDFIUM_LOCK; PNG encoding and file writes happen outside it.
+    """
+    with PDFIUM_LOCK:
+        document = pdfium.PdfDocument(path)
+        count = len(document)
     try:
-        for index in range(len(document)):
+        for index in range(count):
             number = index + 1
             full_path = out_dir / f"{number:03d}.png"
             thumb_path = out_dir / f"{number:03d}-thumb.png"
             try:
-                page = document[index]
-                try:
-                    width, height = page.get_size()
-                    image = page.render(scale=FULL_EDGE / max(width, height)).to_pil()
-                finally:
-                    page.close()
+                image = _render_page(document, index)
                 thumb = image.copy()
                 thumb.thumbnail((THUMB_EDGE, THUMB_EDGE))
                 image.save(full_path)
@@ -40,4 +57,5 @@ def render_pages(path: Path, out_dir: Path) -> Iterator[RenderResult]:
                 thumb_path.unlink(missing_ok=True)
                 yield RenderResult(number, False, str(exc))
     finally:
-        document.close()
+        with PDFIUM_LOCK:
+            document.close()
