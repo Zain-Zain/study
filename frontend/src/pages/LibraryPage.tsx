@@ -160,7 +160,7 @@ export default function LibraryPage() {
         <div className="mb-5 rounded-sm border border-line bg-paper-2 px-4 py-3">
           <NameForm
             label="Subject name"
-          maxLength={120}
+            maxLength={120}
             submitLabel="Create"
             pending={create.isPending}
             error={create.error}
