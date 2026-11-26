@@ -2,8 +2,10 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings
+from app.db import make_engine, run_migrations
 from app.main import create_app
 
 
@@ -22,6 +24,14 @@ def settings(tmp_path):
 def client(settings):
     with TestClient(create_app(settings)) as c:
         yield c
+
+
+@pytest.fixture
+def factory(settings):
+    run_migrations(settings.database_url)
+    engine = make_engine(settings.database_url)
+    yield sessionmaker(engine, expire_on_commit=False)
+    engine.dispose()
 
 
 REAL_DB = Path(__file__).resolve().parents[1] / "data" / "app.db"

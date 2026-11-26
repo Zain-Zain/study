@@ -10,6 +10,8 @@ from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
 from app.db import make_engine, run_migrations
+from app.jobs.queue import recover_interrupted_jobs
+from app.jobs.worker import JobWorker
 from app.services.users import ensure_local_user
 
 
@@ -27,9 +29,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             db, settings.user_monthly_budget_usd
         ).id
     settings.uploads_dir.mkdir(parents=True, exist_ok=True)
+    with session_factory() as db:
+        recover_interrupted_jobs(db)
+    worker: JobWorker | None = None
+    if settings.jobs_worker_enabled:
+        worker = JobWorker(session_factory, settings)
+        worker.start()
+    app.state.job_worker = worker
     try:
         yield
     finally:
+        if worker is not None:
+            await worker.stop()
         engine.dispose()
 
 
