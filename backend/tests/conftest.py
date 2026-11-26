@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -19,3 +21,18 @@ def settings(tmp_path):
 def client(settings):
     with TestClient(create_app(settings)) as c:
         yield c
+
+
+REAL_DB = Path(__file__).resolve().parents[1] / "data" / "app.db"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _real_database_untouched():
+    """Fail the run if any test creates or modifies the developer's real database."""
+
+    def stamp():
+        return REAL_DB.stat().st_mtime_ns if REAL_DB.exists() else None
+
+    before = stamp()
+    yield
+    assert stamp() == before, f"tests touched the real database at {REAL_DB}"

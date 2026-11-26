@@ -1,3 +1,4 @@
+import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
@@ -31,9 +32,11 @@ def test_key_never_appears_in_health(settings):
         assert "sk-secret-value" not in c.get("/api/health").text
 
 
-def test_blank_api_key_is_treated_as_unset(tmp_path):
-    for blank in ("", "   "):
-        s = Settings(_env_file=None, anthropic_api_key=blank, uploads_dir=tmp_path)
-        assert s.anthropic_api_key is None
-        with TestClient(create_app(s)) as c:
-            assert c.get("/api/health").json()["ai"]["configured"] is False
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_api_key_is_treated_as_unset(settings, blank):
+    s = Settings.model_validate(
+        {**settings.model_dump(), "anthropic_api_key": blank}
+    )
+    assert s.anthropic_api_key is None
+    with TestClient(create_app(s)) as c:
+        assert c.get("/api/health").json()["ai"]["configured"] is False
