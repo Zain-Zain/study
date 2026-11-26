@@ -8,11 +8,14 @@ from tests.pdf_factory import (
     blank_page,
     bullet_above_title_page,
     code_page,
+    flat_text_page,
     image_only_page,
     make_pdf,
+    slide_number_page,
     sparse_grid_page,
     table_page,
     text_page,
+    title_with_bullets_page,
     two_column_page,
     wrapped_bullet_page,
 )
@@ -150,3 +153,39 @@ def test_failing_page_is_reported_and_iteration_continues(tmp_path: Path, monkey
     assert pages[0].blocks[0] == {"type": "heading", "text": "Slide One"} and pages[0].error is None
     assert pages[2].blocks[0] == {"type": "heading", "text": "Slide Three"} and pages[2].error is None
     assert calls == [1, 2, 3]
+
+
+def test_title_sharing_a_box_with_its_bullets(tmp_path: Path):
+    page = _page(
+        tmp_path,
+        title_with_bullets_page("Week2: Supervised Learning", ["First bullet", "Second bullet"]),
+    )
+    assert page.blocks[0] == {"type": "heading", "text": "Week2: Supervised Learning"}
+    assert [(b["type"], b["text"]) for b in page.blocks[1:]] == [
+        ("bullet", "First bullet"),
+        ("bullet", "Second bullet"),
+    ]
+
+
+def test_title_box_really_is_shared(tmp_path: Path):
+    import pdfplumber
+
+    pdf = make_pdf(
+        tmp_path / "a.pdf", [title_with_bullets_page("Title", ["First bullet", "Second bullet"])]
+    )
+    with pdfplumber.open(pdf, laparams={}) as doc:
+        boxes = doc.pages[0].objects["textboxhorizontal"]
+    assert len(boxes) == 1 and "•" in boxes[0]["text"] and "Title" in boxes[0]["text"]
+
+
+def test_no_heading_when_top_text_is_not_larger(tmp_path: Path):
+    page = _page(tmp_path, flat_text_page(["Intro line", "Another line"]))
+    assert [b["type"] for b in page.blocks] == ["paragraph", "paragraph"]
+
+
+def test_slide_number_in_footer_is_dropped(tmp_path: Path):
+    with_number = _page(tmp_path, slide_number_page("Title", ["alpha beta"], "7"))
+    without = _page(tmp_path, text_page("Title", ["alpha beta"]))
+    assert all(b["text"] != "7" for b in with_number.blocks)
+    assert with_number.blocks == without.blocks
+    assert with_number.char_count == without.char_count

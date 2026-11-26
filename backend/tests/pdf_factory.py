@@ -154,3 +154,43 @@ def sparse_grid_page(paragraph: Sequence[str]) -> PageBuilder:
             y -= 26
 
     return build
+
+
+def title_with_bullets_page(title: str, bullets: Sequence[str]) -> PageBuilder:
+    """A title and its bullets set tightly enough that pdfminer groups them into one text box."""
+
+    def build(c: Canvas) -> None:
+        c.setFont("Helvetica-Bold", 40)
+        y = LANDSCAPE[1] - 80
+        c.drawString(50, y, title)
+        c.setFont("Vera", 24)
+        y -= 44
+        for text in bullets:
+            c.drawString(50, y, f"• {text}")
+            y -= 30
+
+    return build
+
+
+def slide_number_page(title: str, bullets: Sequence[str], number: str) -> PageBuilder:
+    """A normal slide with a bare slide number in the bottom-right corner."""
+
+    def build(c: Canvas) -> None:
+        text_page(title, bullets)(c)
+        c.setFont("Helvetica", 14)
+        c.drawString(LANDSCAPE[0] - 60, 20, number)
+
+    return build
+
+
+def flat_text_page(lines: Sequence[str]) -> PageBuilder:
+    """Same-size text only, with the first line slightly larger than the rest (under the 1.15x ratio)."""
+
+    def build(c: Canvas) -> None:
+        y = LANDSCAPE[1] - 80
+        for i, line in enumerate(lines):
+            c.setFont("Helvetica", 24 if i == 0 else 22)
+            c.drawString(50, y, line)
+            y -= 80
+
+    return build

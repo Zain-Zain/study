@@ -25,6 +25,8 @@ MIN_TABLE_ROWS = 2
 MIN_TABLE_COLS = 2
 MIN_TABLE_FILL = 0.5
 TABLE_TEXT_SHARE = 0.8
+HEADING_LINE_RATIO = 0.9
+FOOTER_ZONE = 0.10
 
 
 @dataclass(frozen=True)
@@ -96,8 +98,10 @@ def _cluster_levels(x0s: list[float]) -> dict[float, int]:
 
 
 def _extract_page(page) -> PageExtract:
-    chars = page.chars
     boxes = page.objects.get("textboxhorizontal", [])
+    footers = [b for b in boxes if _is_slide_number(page, b)]
+    boxes = [b for b in boxes if b not in footers]
+    chars = [c for c in page.chars if not any(_centre_in(c, _box_bbox(f)) for f in footers)]
     all_lines = page.objects.get("textlinehorizontal", [])
 
     tables = _real_tables(page)
@@ -112,11 +116,16 @@ def _extract_page(page) -> PageExtract:
                 break
 
     heading_box = _find_heading(page, kept, box_chars, chars)
+    heading_lines: list[dict] = []
+    if heading_box is not None:
+        heading_lines, box_lines[id(heading_box)] = _split_heading(
+            box_lines[id(heading_box)], box_chars[id(heading_box)]
+        )
 
     bullet_x0s = [
         ln["x0"]
         for b in kept
-        if b is not heading_box and not _is_mono(box_chars[id(b)])
+        if not _is_mono(box_chars[id(b)])
         for ln in box_lines[id(b)]
         if BULLET_RE.match(ln["text"].strip() + " ")
     ]
@@ -132,11 +141,14 @@ def _extract_page(page) -> PageExtract:
         while table_blocks and table_blocks[0][0] <= box["top"]:
             blocks.append(table_blocks.pop(0)[1])
         lines = [ln["text"].strip() for ln in box_lines[id(box)] if ln["text"].strip()]
+        if box is heading_box:
+            blocks.append({"type": "heading", "text": " ".join(heading_lines)})
+            open_bullet = None
         if not lines:
             continue
         if box is heading_box:
-            blocks.append({"type": "heading", "text": " ".join(lines)})
-            open_bullet = None
+            new_blocks, open_bullet = _text_blocks(box_lines[id(box)], levels, None)
+            blocks.extend(new_blocks)
         elif _is_mono(box_chars[id(box)]):
             blocks.append({"type": "code", "text": "\n".join(lines)})
             open_bullet = None
@@ -145,7 +157,11 @@ def _extract_page(page) -> PageExtract:
             blocks.extend(new_blocks)
     blocks.extend(block for _, block in table_blocks)
 
-    words = page.extract_words()
+    words = [
+        w
+        for w in page.extract_words()
+        if not any(_centre_in(w, _box_bbox(f)) for f in footers)
+    ]
     char_count = sum(len("".join(w["text"].split())) for w in words)
     coverage = _image_coverage(page)
     return PageExtract(
@@ -155,6 +171,35 @@ def _extract_page(page) -> PageExtract:
         image_coverage=coverage,
         needs_vision=needs_vision(char_count, coverage),
     )
+
+
+def _is_slide_number(page, box: dict) -> bool:
+    """A box of only digits in the bottom FOOTER_ZONE of the page is a slide number."""
+    text = box["text"].strip()
+    footer_top = page.bbox[3] - (page.bbox[3] - page.bbox[1]) * FOOTER_ZONE
+    return text.isdigit() and box["top"] >= footer_top
+
+
+def _split_heading(lines: list[dict], chars: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Split the heading box into its title lines and the rest.
+
+    The title is the leading lines at (about) the box's largest char size, up to the first bullet.
+    pdfminer sometimes puts the title and its bullets in one box."""
+
+    def line_size(line: dict) -> float:
+        sized = [c["size"] for c in chars if c["text"].strip() and _centre_in(c, _box_bbox(line))]
+        return max(sized) if sized else 0
+
+    ordered = [ln for ln in lines if ln["text"].strip()]
+    biggest = max((line_size(ln) for ln in ordered), default=0)
+    split = 0
+    for ln in ordered:
+        if BULLET_RE.match(ln["text"].strip() + " ") or line_size(ln) < HEADING_LINE_RATIO * biggest:
+            break
+        split += 1
+    if split == 0:  # never leave the heading empty
+        split = 1
+    return [ln["text"].strip() for ln in ordered[:split]], ordered[split:]
 
 
 def _find_heading(page, kept: list[dict], box_chars: dict, chars: list[dict]) -> dict | None:

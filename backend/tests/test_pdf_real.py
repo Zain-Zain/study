@@ -75,3 +75,23 @@ def test_classification_slide_35_keeps_text_and_real_tables(classification):
     assert any(b["type"] != "table" and "We first determine" in b["text"] for b in blocks)
     for table in (b for b in blocks if b["type"] == "table"):
         assert all(any(cell for cell in row) for row in table["rows"])
+
+
+@pytest.mark.parametrize(
+    ("deck", "number"), [("linear", 1), ("linear", 4), ("classification", 18)]
+)
+def test_title_and_bullets_in_one_box_are_split(request, deck, number):
+    blocks = request.getfixturevalue(deck)[number - 1].blocks
+    assert blocks[0]["type"] == "heading"
+    assert "•" not in blocks[0]["text"]
+    assert any(b["type"] == "bullet" for b in blocks)
+
+
+def test_linear_regression_first_slide_heading(linear):
+    assert linear[0].blocks[0]["text"] == "Week2: Supervised Learning"
+
+
+def test_no_heading_contains_a_bullet_glyph(linear, classification):
+    for pages in (linear, classification):
+        for page in pages:
+            assert all("•" not in b["text"] for b in page.blocks if b["type"] == "heading")
