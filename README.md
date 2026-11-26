@@ -105,13 +105,33 @@ rm -rf backend/data
 
 The database is recreated on next start.
 
+## Uploading lectures
+
+Open a subject and upload a PDF. Limits: PDF files only, at most 25 MB and 150 pages per file. Uploading the same file twice to a subject reuses the existing lecture.
+
+- Files live under `backend/data/uploads/<user id>/<lecture key>/`: the original `source.pdf` and a `slides/` folder with one full-size PNG and one thumbnail per slide.
+- Processing runs in the background after the upload: text extraction and slide rendering. The lecture page shows a progress bar and its status (queued, processing, ready or failed). Jobs interrupted by a restart are picked up again.
+- "Needs image reading" marks slides with little extractable text, mostly screenshots and diagrams. They are listed as warnings on the lecture. Reading them with Claude arrives in Phase 4; until then they only carry the flag.
+- Phase 3 makes no Anthropic API calls.
+
 ## Tests and checks
 
 ```bash
 cd backend
 .venv/bin/pytest -q
-.venv/bin/ruff check app tests
+.venv/bin/ruff check app tests migrations
 ```
+
+### Real-lecture tests
+
+Two real lecture PDFs are used to check extraction and the full upload-to-ready flow. They are private and never committed. Put `LinearRegression_NQ2k25.pdf` and `ClassificationLR.pdf` in `backend/tests/fixtures/private/` (git-ignored), then run:
+
+```bash
+cd backend
+.venv/bin/pytest -m real_pdf -v
+```
+
+The tests skip themselves if the files are missing.
 
 ```bash
 cd frontend
@@ -144,10 +164,10 @@ Built:
 - Subjects: create, rename, delete
 - App shell with Library and Settings pages
 - Migrations, tests, and this dev workflow
+- Phase 3: PDF upload and processing (lectures, slide text and images, background jobs, Subject and Lecture pages)
 
 Planned:
 
-- Phase 3: PDF upload and processing
 - Phase 4: Anthropic integration and usage tracking
 - Phase 5: flashcards, cloze cards and quizzes
 - Phase 6: SM-2 study sessions and dashboard

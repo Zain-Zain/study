@@ -2,13 +2,22 @@
 
 Decisions and follow-ups that later phase plans must pick up.
 
-## Phase 3
-- Transaction boundaries: services currently commit internally. Multi-entity creates (lecture + slides + chunks + job) need one transaction, so decide a convention: services `flush()`, the caller commits.
-- Add a shared `get_owned(db, Model, id, user)` helper for nested-resource ownership checks.
-- Sync SQLAlchemy inside the asyncio worker must run via `asyncio.to_thread`.
-- `fetch` has no upload progress; use XHR if a progress bar is wanted.
-- Bodyless responses must be 204.
-- Consider rejecting naive datetimes in `UTCDateTime`.
+## Phase 3 (resolved)
+- Transaction boundaries: resolved. One public service call is one transaction; files are written before commit and removed on failure, and deleted only after commit (`app/services/lectures.py`, `app/services/lecture_processing.py`).
+- `get_owned` helper: resolved in `app/services/common.py`.
+- Sync SQLAlchemy in the asyncio worker: resolved; the worker uses `asyncio.to_thread` (`app/jobs/worker.py`).
+- Upload progress: ruled out. The upload shows a spinner only (local uploads are at most 25 MB); processing has a progress bar.
+- Bodyless responses: resolved; lecture delete and subject delete return 204.
+- Naive datetimes: resolved; `UTCDateTime` rejects naive values (`app/db.py`).
+
+## Phase 3 follow-ups
+From Phase 3 reviews; the final review will triage them.
+- Jobs can be left stranded if an error happens outside `process_lecture`'s main try block.
+- `zip(..., strict=False)` in processing hides length mismatches.
+- Circular import between `app/jobs/queue.py` and `app/services/lecture_processing.py` (handled by a late import).
+- No startup sweep of orphan `.part` files in `uploads/tmp`.
+- Status changes are not announced to screen readers on the lecture and subject pages.
+- The Subject page shows "1 slides" (no singular).
 
 ## Phase 4
 - The local user is seeded with `monthly_budget_usd = 0.25` (the per-user public cap) and never updated. Decide its semantics before enforcing per-user caps (the spec says the $5 global cap governs while personal).
