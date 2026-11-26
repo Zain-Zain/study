@@ -1,0 +1,123 @@
+"""reportlab builders for small lecture-style PDFs used in tests."""
+
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from PIL import Image
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen.canvas import Canvas
+
+LANDSCAPE = (960, 540)
+PORTRAIT = (540, 960)
+
+# The standard Helvetica font can't round-trip the bullet glyph; Vera (bundled with reportlab) can.
+pdfmetrics.registerFont(TTFont("Vera", "Vera.ttf"))
+
+PageBuilder = Callable[[Canvas], None]
+Bullet = str | tuple[str, int]
+
+
+def make_pdf(path: Path, pages: Sequence[PageBuilder], *, encrypt: str | None = None) -> Path:
+    canvas = Canvas(str(path), pagesize=LANDSCAPE, encrypt=encrypt)
+    for build in pages:
+        canvas.setPageSize(LANDSCAPE)
+        build(canvas)
+        canvas.showPage()
+    canvas.save()
+    return path
+
+
+def make_encrypted_pdf(path: Path) -> Path:
+    return make_pdf(path, [blank_page()], encrypt="secret")
+
+
+def _title(c: Canvas, title: str) -> None:
+    c.setFont("Helvetica-Bold", 40)
+    c.drawString(50, LANDSCAPE[1] - 80, title)
+
+
+def text_page(title: str, bullets: Sequence[Bullet]) -> PageBuilder:
+    def build(c: Canvas) -> None:
+        _title(c, title)
+        c.setFont("Vera", 24)
+        y = LANDSCAPE[1] - 160
+        for bullet in bullets:
+            text, level = (bullet, 0) if isinstance(bullet, str) else bullet
+            c.drawString(60 + 40 * level, y, f"• {text}")
+            y -= 50
+
+    return build
+
+
+def wrapped_bullet_page(title: str, first: str, second: str) -> PageBuilder:
+    """One bullet whose text wraps onto a second line indented under the text."""
+
+    def build(c: Canvas) -> None:
+        _title(c, title)
+        c.setFont("Vera", 24)
+        y = LANDSCAPE[1] - 160
+        c.drawString(60, y, f"• {first}")
+        c.drawString(60 + 17, y - 28, second)
+
+    return build
+
+
+def two_column_page(left: Sequence[str], right: Sequence[str]) -> PageBuilder:
+    def build(c: Canvas) -> None:
+        c.setFont("Helvetica", 24)
+        for x, lines in ((50, left), (560, right)):
+            y = LANDSCAPE[1] - 120
+            for line in lines:
+                c.drawString(x, y, line)
+                y -= 30
+
+    return build
+
+
+def code_page(lines: Sequence[str]) -> PageBuilder:
+    def build(c: Canvas) -> None:
+        c.setFont("Courier", 20)
+        y = LANDSCAPE[1] - 150
+        for line in lines:
+            c.drawString(60, y, line)
+            y -= 26
+
+    return build
+
+
+def table_page(rows: Sequence[Sequence[str]]) -> PageBuilder:
+    def build(c: Canvas) -> None:
+        c.setFont("Helvetica", 20)
+        col_w, row_h = 300, 40
+        x0, top = 80, LANDSCAPE[1] - 120
+        for r, row in enumerate(rows):
+            for k, cell in enumerate(row):
+                x, y = x0 + k * col_w, top - r * row_h
+                c.rect(x, y - row_h, col_w, row_h)
+                c.drawString(x + 10, y - row_h + 13, cell)
+
+    return build
+
+
+def image_only_page() -> PageBuilder:
+    def build(c: Canvas) -> None:
+        image = Image.new("RGB", (400, 225))
+        image.putdata([(x % 256, y % 256, (x + y) % 256) for y in range(225) for x in range(400)])
+        c.drawImage(ImageReader(image), 40, 40, width=880, height=460)
+
+    return build
+
+
+def blank_page() -> PageBuilder:
+    return lambda c: None
+
+
+def portrait_page() -> PageBuilder:
+    def build(c: Canvas) -> None:
+        c.setPageSize(PORTRAIT)
+        c.setFont("Helvetica", 24)
+        c.drawString(50, PORTRAIT[1] - 80, "Portrait page")
+
+    return build
