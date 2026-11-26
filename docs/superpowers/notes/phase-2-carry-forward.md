@@ -45,6 +45,9 @@ From the Phase 3 final review.
 - The disabled Upload button drops focus.
 - Breadcrumb flash, NaN ids, tables with no accessible name, new-tab links not announced, images without width/height, stale lecture cache after delete.
 - No test that polling stops; the 1 s real-timer test.
+- Heading split: a small label above a larger title in the same text box becomes the heading; a heading box with no assigned lines can yield an empty heading block (neither seen in the real PDFs).
+- `BULLET_RE` needs whitespace after the glyph, so lines like "•Step 1: …" (LR slide 19) stay in a paragraph with the glyph.
+- Bullet levels counted from the heading box shift other levels on LR slide 1 (rank-based `_cluster_levels`).
 
 ## Phase 9
 - Make startup migrations opt-out (`RUN_MIGRATIONS_ON_STARTUP`) so multiple instances don't race.
@@ -53,12 +56,13 @@ From the Phase 3 final review.
 - Log the cause in the health 503 path.
 - Use `uvicorn --factory` instead of the module-level `app`.
 - Add a DB-level guarantee of a single local user, or remove the local user.
-
-## Process note
-The user's permission settings blocked installing `httpx2`, so the Starlette httpx deprecation warning is filtered in `backend/pytest.ini` instead. Revisit this with the user's approval.
 - Index `user_id` on slides and jobs.
 - Close the middleware test gaps.
 - The worker thread can outlive the stop timeout.
 - Multi-worker job recovery.
 - Per-page CPU/time limits for pathological PDFs.
 - Per-user storage quotas.
+- Use an `RLock` for `PDFIUM_LOCK` in case a `render_pages` generator is ever left unclosed and collected on a thread holding the lock (all callers close it today).
+
+## Process note
+The user's permission settings blocked installing `httpx2`, so the Starlette httpx deprecation warning is filtered in `backend/pytest.ini` instead. Revisit this with the user's approval.
