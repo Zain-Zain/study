@@ -3,8 +3,8 @@ export class ApiError extends Error {
   code: string;
   fields?: Record<string, string>;
 
-  constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
-    super(message);
+  constructor(status: number, code: string, message: string, fields?: Record<string, string>, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
     this.name = "ApiError";
     this.status = status;
     this.code = code;
@@ -15,15 +15,15 @@ export class ApiError extends Error {
 const NETWORK_MESSAGE = "Can't reach the server. Is the backend running?";
 const PROXY_DOWN_STATUSES = new Set([502, 503, 504]);
 
-function networkError(): ApiError {
-  return new ApiError(0, "network_error", NETWORK_MESSAGE);
+function networkError(cause?: unknown): ApiError {
+  return new ApiError(0, "network_error", NETWORK_MESSAGE, undefined, cause);
 }
 
-async function readJson(response: Response): Promise<unknown> {
+async function readJson(response: Response): Promise<{ ok: boolean; value?: unknown }> {
   try {
-    return await response.json();
+    return { ok: true, value: await response.json() };
   } catch {
-    return undefined;
+    return { ok: false };
   }
 }
 
@@ -37,13 +37,17 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   let response: Response;
   try {
     response = await fetch(`/api${path}`, { ...init, headers });
-  } catch {
-    throw networkError();
+  } catch (error) {
+    if (init.signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) {
+      throw error;
+    }
+    throw networkError(error);
   }
 
   if (response.status === 204) return undefined as T;
 
-  const body = await readJson(response);
+  const parsed = await readJson(response);
+  const body = parsed.value;
 
   if (!response.ok) {
     const error = (body as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | undefined)?.error;
@@ -55,6 +59,14 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       response.status,
       `http_${response.status}`,
       response.statusText || `Request failed (${response.status}).`,
+    );
+  }
+
+  if (!parsed.ok) {
+    throw new ApiError(
+      response.status,
+      "invalid_response",
+      "The server sent a response the app couldn't read.",
     );
   }
 

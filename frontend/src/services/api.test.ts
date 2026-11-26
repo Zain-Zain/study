@@ -32,4 +32,14 @@ describe("apiFetch", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
     await expect(apiFetch("/subjects/1", { method: "DELETE" })).resolves.toBeUndefined();
   });
+  it("rethrows aborts instead of reporting a network error", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new DOMException("Aborted", "AbortError"));
+    const err = await apiFetch("/health").catch((e) => e);
+    expect(err).not.toBeInstanceOf(ApiError);
+    expect(err).toMatchObject({ name: "AbortError" });
+  });
+  it("throws invalid_response for a 200 with a non-JSON body", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("<html>", { status: 200 }));
+    await expect(apiFetch("/health")).rejects.toMatchObject({ status: 200, code: "invalid_response" });
+  });
 });
