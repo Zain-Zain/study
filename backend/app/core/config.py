@@ -1,0 +1,34 @@
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", extra="ignore")
+
+    database_url: str = f"sqlite:///{BACKEND_DIR / 'data' / 'app.db'}"
+    uploads_dir: Path = BACKEND_DIR / "data" / "uploads"
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    anthropic_api_key: SecretStr | None = None
+    anthropic_model: str = "claude-haiku-5-5"
+    app_monthly_budget_usd: float = 5.0
+    user_monthly_budget_usd: float = 0.25
+    log_level: str = "INFO"
+
+    @field_validator("anthropic_api_key", mode="before")
+    @classmethod
+    def _blank_key_is_none(cls, v):
+        if isinstance(v, SecretStr):
+            v = v.get_secret_value()
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
