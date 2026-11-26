@@ -107,7 +107,7 @@ The database is recreated on next start.
 
 ## Uploading lectures
 
-Open a subject and upload a PDF. Limits: PDF files only, at most 25 MB and 150 pages per file. Uploading the same file twice to a subject reuses the existing lecture.
+Open a subject and upload a PDF. Limits: PDF files only, at most 25 MB and 150 pages per file. Uploading the same file again, to any subject, opens the existing lecture, which stays in its original subject.
 
 - Files live under `backend/data/uploads/<user id>/<lecture key>/`: the original `source.pdf` and a `slides/` folder with one full-size PNG and one thumbnail per slide.
 - Processing runs in the background after the upload: text extraction and slide rendering. The lecture page shows a progress bar and its status (queued, processing, ready or failed). Jobs interrupted by a restart are picked up again.

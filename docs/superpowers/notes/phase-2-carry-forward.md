@@ -10,16 +10,14 @@ Decisions and follow-ups that later phase plans must pick up.
 - Bodyless responses: resolved; lecture delete and subject delete return 204.
 - Naive datetimes: resolved; `UTCDateTime` rejects naive values (`app/db.py`).
 
-## Phase 3 follow-ups
-From Phase 3 reviews; the final review will triage them.
-- Jobs can be left stranded if an error happens outside `process_lecture`'s main try block.
-- `zip(..., strict=False)` in processing hides length mismatches.
-- Circular import between `app/jobs/queue.py` and `app/services/lecture_processing.py` (handled by a late import).
-- No startup sweep of orphan `.part` files in `uploads/tmp`.
-- Status changes are not announced to screen readers on the lecture and subject pages.
-- The Subject page shows "1 slides" (no singular).
-
 ## Phase 4
+From the Phase 3 final review.
+- Add a "reprocess lecture" path: extraction fixes never reach lectures that are already `ready`.
+- Split a job runner from the handler registry to remove the `queue` <-> `lecture_processing` import cycle.
+- Add a dedicated test for the IntegrityError/StaleDataError vanish path.
+- The stop check runs before the vanish check, and a stop after the last page requeues a finished job.
+- Worker tests for notify, loop survival and no warnings.
+- Numbered lists ("1. ... 2. ...") merge into one paragraph.
 - The local user is seeded with `monthly_budget_usd = 0.25` (the per-user public cap) and never updated. Decide its semantics before enforcing per-user caps (the spec says the $5 global cap governs while personal).
 - Strip whitespace from the API key.
 - Use Numeric, not Float, for `ai_usage` costs.
@@ -35,6 +33,19 @@ From Phase 3 reviews; the final review will triage them.
 - Accessibility polish: Esc on the delete confirm and mobile menu, focus return to the menu button, a per-route `document.title` (WCAG 2.4.2), focus after a failed delete, and a favicon.
 - Library tests for rename, delete confirm, Esc and the mobile menu.
 
+## Phase 8 (Phase 3 final review)
+- The pdfminer logger is muted process-wide.
+- `_cluster_levels` chains on the previous x0.
+- `empty_pdf` is untested.
+- An open bullet is not reset after a table.
+- Duplicate `get_subject` helpers; the middleware hand-builds its error JSON.
+- No startup sweep of orphan `.part` files in `uploads/tmp`.
+- Status changes are not announced (WCAG 4.1.3 Status Messages, an AA gap); progressbars share a name and have no `aria-valuetext`.
+- The reused-upload notice isn't announced and persists in history state.
+- The disabled Upload button drops focus.
+- Breadcrumb flash, NaN ids, tables with no accessible name, new-tab links not announced, images without width/height, stale lecture cache after delete.
+- No test that polling stops; the 1 s real-timer test.
+
 ## Phase 9
 - Make startup migrations opt-out (`RUN_MIGRATIONS_ON_STARTUP`) so multiple instances don't race.
 - Restrict CORS and `/docs`.
@@ -45,3 +56,9 @@ From Phase 3 reviews; the final review will triage them.
 
 ## Process note
 The user's permission settings blocked installing `httpx2`, so the Starlette httpx deprecation warning is filtered in `backend/pytest.ini` instead. Revisit this with the user's approval.
+- Index `user_id` on slides and jobs.
+- Close the middleware test gaps.
+- The worker thread can outlive the stop timeout.
+- Multi-worker job recovery.
+- Per-page CPU/time limits for pathological PDFs.
+- Per-user storage quotas.
