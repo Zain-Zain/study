@@ -1,5 +1,5 @@
 import { Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Breadcrumb } from "../components/layout/Breadcrumb";
 import { LectureStatus } from "../components/lectures/LectureStatus";
@@ -29,7 +29,18 @@ function LectureTitle({ lecture }: { lecture: LectureDetail }) {
   const rename = useRenameLecture();
   const remove = useDeleteLecture();
 
+  const renameBtn = useRef<HTMLButtonElement>(null);
+  const deleteBtn = useRef<HTMLButtonElement>(null);
+  const returnFocusTo = useRef<"rename" | "delete" | null>(null);
+
+  useEffect(() => {
+    if (mode !== "view" || !returnFocusTo.current) return;
+    (returnFocusTo.current === "delete" ? deleteBtn : renameBtn).current?.focus();
+    returnFocusTo.current = null;
+  }, [mode]);
+
   function back() {
+    if (mode !== "view") returnFocusTo.current = mode;
     setMode("view");
     rename.reset();
     remove.reset();
@@ -57,10 +68,10 @@ function LectureTitle({ lecture }: { lecture: LectureDetail }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="min-w-0 break-words font-serif text-2xl font-semibold tracking-tight">{lecture.title}</h1>
         <div className="flex shrink-0 gap-1">
-          <Button variant="ghost" aria-label="Rename lecture" onClick={() => setMode("rename")} className="!px-2">
+          <Button ref={renameBtn} variant="ghost" aria-label="Rename lecture" onClick={() => setMode("rename")} className="!px-2">
             <Pencil aria-hidden className="size-4" />
           </Button>
-          <Button variant="ghost" aria-label="Delete lecture" onClick={() => setMode("delete")} className="!px-2">
+          <Button ref={deleteBtn} variant="ghost" aria-label="Delete lecture" onClick={() => setMode("delete")} className="!px-2">
             <Trash2 aria-hidden className="size-4" />
           </Button>
         </div>

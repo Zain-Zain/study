@@ -182,6 +182,34 @@ describe("LecturePage", () => {
     expect(JSON.parse(patch[1].body)).toEqual({ title: "Regression 101" });
   });
 
+  it("returns focus to Rename after Cancel", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Rename lecture" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Rename lecture" })).toHaveFocus();
+  });
+
+  it("returns focus to Rename after a successful Save", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Rename lecture" }));
+    const input = screen.getByRole("textbox", { name: "Lecture title" });
+    await user.clear(input);
+    await user.type(input, "Regression 101");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByRole("heading", { level: 1, name: "Regression 101" });
+    expect(screen.getByRole("button", { name: "Rename lecture" })).toHaveFocus();
+  });
+
+  it("returns focus to Delete after delete Cancel", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Delete lecture" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Delete lecture" })).toHaveFocus();
+  });
+
   it("deletes lecture and returns to subject", async () => {
     const user = userEvent.setup();
     renderPage();
