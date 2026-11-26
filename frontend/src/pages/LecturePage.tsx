@@ -17,11 +17,8 @@ import {
   useSlides,
   useSubject,
 } from "../services/lectures";
+import { plural } from "../lib/plural";
 import type { LectureDetail } from "../types/api";
-
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
-}
 
 function LectureTitle({ lecture }: { lecture: LectureDetail }) {
   const navigate = useNavigate();
@@ -50,6 +47,7 @@ function LectureTitle({ lecture }: { lecture: LectureDetail }) {
     return (
       <NameForm
         label="Lecture title"
+        maxLength={200}
         submitLabel="Save"
         initial={lecture.title}
         pending={rename.isPending}

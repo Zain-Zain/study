@@ -117,6 +117,17 @@ describe("LecturePage", () => {
     expect(fetchMock.mock.calls.some(([url]) => url === "/api/lectures/7/slides")).toBe(false);
   });
 
+  it("shows a placeholder instead of a broken image when a slide has no picture", async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === "/api/lectures/7/slides" ? json(200, [slide(4, { has_image: false }), slide(5)]) : base(url, init),
+    );
+    renderPage();
+    expect(await screen.findByText("No preview")).toBeInTheDocument();
+    expect(screen.queryByAltText("Slide 4")).not.toBeInTheDocument();
+    expect(screen.getByAltText("Slide 5")).toBeInTheDocument();
+  });
+
   it("polls until the lecture is ready, then loads slides", async () => {
     lecture = detail({ status: "processing", progress: { done: 1, total: 2 } });
     renderPage();

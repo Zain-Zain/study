@@ -6,6 +6,7 @@ interface NameFormProps {
   label: string;
   submitLabel: string;
   initial?: string;
+  maxLength: number;
   pending: boolean;
   error: unknown;
   onSubmit: (name: string) => void;
@@ -13,7 +14,7 @@ interface NameFormProps {
   onEdit: () => void;
 }
 
-export function NameForm({ label, submitLabel, initial = "", pending, error, onSubmit, onCancel, onEdit }: NameFormProps) {
+export function NameForm({ label, submitLabel, initial = "", maxLength, pending, error, onSubmit, onCancel, onEdit }: NameFormProps) {
   const [value, setValue] = useState(initial);
   const errorId = useId();
   const message = fieldMessage(error);
@@ -36,7 +37,7 @@ export function NameForm({ label, submitLabel, initial = "", pending, error, onS
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? errorId : undefined}
           value={value}
-          maxLength={120}
+          maxLength={maxLength}
           readOnly={pending}
           aria-busy={pending || undefined}
           onChange={(e) => {

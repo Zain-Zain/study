@@ -57,6 +57,7 @@ function SubjectRow({
       <li className="px-4 py-2.5">
         <NameForm
           label="Subject name"
+          maxLength={120}
           submitLabel="Save"
           initial={subject.name}
           pending={rename.isPending}
@@ -159,6 +160,7 @@ export default function LibraryPage() {
         <div className="mb-5 rounded-sm border border-line bg-paper-2 px-4 py-3">
           <NameForm
             label="Subject name"
+          maxLength={120}
             submitLabel="Create"
             pending={create.isPending}
             error={create.error}

@@ -5,6 +5,7 @@ import { UploadButton } from "../components/lectures/UploadButton";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
 import { Spinner } from "../components/ui/Spinner";
+import { plural } from "../lib/plural";
 import { ApiError } from "../services/api";
 import { useLectures, useSubject } from "../services/lectures";
 import { PageHeader } from "./PageHeader";
@@ -57,7 +58,7 @@ export default function SubjectPage() {
                   {lecture.title}
                 </Link>
                 <p className="mt-0.5 text-sm text-ink-muted">
-                  <span>{lecture.page_count} slides</span> · {formatDate(lecture.created_at)}
+                  <span>{plural(lecture.page_count, "slide", "slides")}</span> · {formatDate(lecture.created_at)}
                 </p>
               </div>
               <LectureStatus lecture={lecture} />

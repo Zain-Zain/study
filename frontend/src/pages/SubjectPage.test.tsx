@@ -88,6 +88,13 @@ describe("SubjectPage", () => {
     expect(within(second).getByText("Waiting to start")).toBeInTheDocument();
   });
 
+  it("says '1 slide' for a single-page lecture", async () => {
+    lectures = [lecture({ page_count: 1 })];
+    renderPage();
+    const row = (await screen.findByRole("link", { name: "Linear Regression" })).closest("li")!;
+    expect(within(row).getByText("1 slide")).toBeInTheDocument();
+  });
+
   it("shows empty state", async () => {
     renderPage();
     expect(
