@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +73,69 @@ describe("LibraryPage", () => {
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(input).toHaveAccessibleDescription(message);
     expect(input).toHaveValue("Biology");
+  });
+
+  it("keeps focus in the name input after a duplicate-name error", async () => {
+    const message = "You already have a subject called 'Biology'.";
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST"
+        ? json(409, { error: { code: "subject_exists", message } })
+        : json(200, [subject(1, "Biology")]),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Biology");
+    await user.click(screen.getByRole("button", { name: "New subject" }));
+    const input = screen.getByRole("textbox", { name: "Subject name" });
+    await user.type(input, "Biology{Enter}");
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("returns focus to the New subject button after creating a subject", async () => {
+    let created = false;
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        created = true;
+        return json(201, subject(2, "Physics"));
+      }
+      return json(200, created ? [subject(1, "Biology"), subject(2, "Physics")] : [subject(1, "Biology")]);
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Biology");
+    await user.click(screen.getByRole("button", { name: "New subject" }));
+    await user.type(screen.getByRole("textbox", { name: "Subject name" }), "Physics{Enter}");
+    expect(await screen.findByText("Physics")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New subject" })).toHaveFocus();
+  });
+
+  it("moves focus to the next row after deleting a subject", async () => {
+    let deleted = false;
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "DELETE") {
+        deleted = true;
+        return new Response(null, { status: 204 });
+      }
+      return json(200, deleted ? [subject(2, "Chemistry")] : [subject(1, "Biology"), subject(2, "Chemistry")]);
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Biology");
+    await user.click(screen.getByRole("button", { name: "Delete Biology" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByText("Biology")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Rename Chemistry" })).toHaveFocus();
+  });
+
+  it("returns focus to the Delete button when the delete confirm is cancelled", async () => {
+    fetchMock.mockResolvedValue(json(200, [subject(1, "Biology")]));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Biology");
+    await user.click(screen.getByRole("button", { name: "Delete Biology" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByRole("button", { name: "Delete Biology" })).toHaveFocus();
   });
 
   it("shows the cannot-reach-server notice when fetch rejects", async () => {

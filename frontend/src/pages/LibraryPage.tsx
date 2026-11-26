@@ -1,5 +1,5 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Button } from "../components/ui/Button";
 import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
@@ -55,7 +55,8 @@ function NameForm({ label, submitLabel, initial = "", pending, error, onSubmit, 
           aria-describedby={message ? errorId : undefined}
           value={value}
           maxLength={120}
-          disabled={pending}
+          readOnly={pending}
+          aria-busy={pending || undefined}
           onChange={(e) => {
             setValue(e.target.value);
             onEdit();
@@ -70,7 +71,7 @@ function NameForm({ label, submitLabel, initial = "", pending, error, onSubmit, 
         </Button>
       </div>
       {message ? (
-        <p id={errorId} className="mt-1.5 text-sm text-danger">
+        <p id={errorId} role="alert" className="mt-1.5 text-sm text-danger">
           {message}
         </p>
       ) : null}
@@ -78,17 +79,40 @@ function NameForm({ label, submitLabel, initial = "", pending, error, onSubmit, 
   );
 }
 
-function SubjectRow({ subject }: { subject: Subject }) {
+function SubjectRow({
+  subject,
+  neighborId,
+  onDeleted,
+}: {
+  subject: Subject;
+  neighborId: number | null;
+  onDeleted: (neighborId: number | null) => void;
+}) {
   const [mode, setMode] = useState<"view" | "rename" | "delete">("view");
   const rename = useRenameSubject();
   const remove = useDeleteSubject();
   const renameBtn = useRef<HTMLButtonElement>(null);
+  const deleteBtn = useRef<HTMLButtonElement>(null);
+  const returnFocusTo = useRef<"rename" | "delete" | null>(null);
 
-  function backToView() {
+  useEffect(() => {
+    if (mode !== "view" || !returnFocusTo.current) return;
+    (returnFocusTo.current === "delete" ? deleteBtn : renameBtn).current?.focus();
+    returnFocusTo.current = null;
+  }, [mode]);
+
+  function backToView(from: "rename" | "delete") {
+    returnFocusTo.current = from;
     setMode("view");
     rename.reset();
     remove.reset();
-    queueMicrotask(() => renameBtn.current?.focus());
+  }
+
+  function confirmDelete() {
+    remove.mutateAsync(subject.id).then(
+      () => onDeleted(neighborId),
+      () => {},
+    );
   }
 
   if (mode === "rename") {
@@ -101,9 +125,11 @@ function SubjectRow({ subject }: { subject: Subject }) {
           pending={rename.isPending}
           error={rename.error}
           onEdit={() => rename.reset()}
-          onCancel={backToView}
+          onCancel={() => backToView("rename")}
           onSubmit={(name) =>
-            name === subject.name ? backToView() : rename.mutate({ id: subject.id, name }, { onSuccess: backToView })
+            name === subject.name
+              ? backToView("rename")
+              : rename.mutate({ id: subject.id, name }, { onSuccess: () => backToView("rename") })
           }
         />
       </li>
@@ -118,10 +144,10 @@ function SubjectRow({ subject }: { subject: Subject }) {
           {remove.error ? <span className="mt-1 block text-danger">{fieldMessage(remove.error)}</span> : null}
         </p>
         <div className="flex gap-2">
-          <Button variant="danger" disabled={remove.isPending} onClick={() => remove.mutate(subject.id)}>
+          <Button variant="danger" disabled={remove.isPending} onClick={confirmDelete}>
             Delete
           </Button>
-          <Button autoFocus disabled={remove.isPending} onClick={backToView}>
+          <Button autoFocus disabled={remove.isPending} onClick={() => backToView("delete")}>
             Cancel
           </Button>
         </div>
@@ -135,6 +161,7 @@ function SubjectRow({ subject }: { subject: Subject }) {
       <div className="flex shrink-0 gap-1">
         <Button
           ref={renameBtn}
+          data-rename-id={subject.id}
           variant="ghost"
           aria-label={`Rename ${subject.name}`}
           onClick={() => setMode("rename")}
@@ -142,7 +169,7 @@ function SubjectRow({ subject }: { subject: Subject }) {
         >
           <Pencil aria-hidden className="size-4" />
         </Button>
-        <Button variant="ghost" aria-label={`Delete ${subject.name}`} onClick={() => setMode("delete")} className="!px-2">
+        <Button ref={deleteBtn} variant="ghost" aria-label={`Delete ${subject.name}`} onClick={() => setMode("delete")} className="!px-2">
           <Trash2 aria-hidden className="size-4" />
         </Button>
       </div>
@@ -154,14 +181,29 @@ export default function LibraryPage() {
   const subjects = useSubjects();
   const create = useCreateSubject();
   const [adding, setAdding] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<{ id: number | null } | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const newBtn = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const target =
+      focusRequest.id === null
+        ? newBtn.current
+        : listRef.current?.querySelector<HTMLElement>(`[data-rename-id="${focusRequest.id}"]`);
+    if (!target) return;
+    target.focus();
+    setFocusRequest(null);
+  }, [focusRequest, adding, subjects.data]);
 
   function closeForm() {
     setAdding(false);
     create.reset();
+    setFocusRequest({ id: null });
   }
 
   const newButton = (
-    <Button variant="primary" onClick={() => setAdding(true)}>
+    <Button ref={newBtn} variant="primary" onClick={() => setAdding(true)}>
       <Plus aria-hidden className="size-4" />
       New subject
     </Button>
@@ -194,9 +236,14 @@ export default function LibraryPage() {
         />
       ) : null}
       {subjects.data && subjects.data.length > 0 ? (
-        <ul className="divide-y divide-line rounded-sm border border-line">
-          {subjects.data.map((subject) => (
-            <SubjectRow key={subject.id} subject={subject} />
+        <ul ref={listRef} className="divide-y divide-line rounded-sm border border-line">
+          {subjects.data.map((subject, i, all) => (
+            <SubjectRow
+              key={subject.id}
+              subject={subject}
+              neighborId={(all[i + 1] ?? all[i - 1])?.id ?? null}
+              onDeleted={(id) => setFocusRequest({ id })}
+            />
           ))}
         </ul>
       ) : null}
