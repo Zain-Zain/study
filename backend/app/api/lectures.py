@@ -1,0 +1,118 @@
+from typing import Annotated, Literal
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.deps import get_app_settings, get_current_user, get_db
+from app.models import User
+from app.schemas.lecture import (
+    LectureDetailOut,
+    LectureOut,
+    LectureUpdate,
+    LectureUploadOut,
+    SlideOut,
+)
+from app.services import lectures as service
+
+router = APIRouter(tags=["lectures"])
+
+
+@router.post(
+    "/subjects/{subject_id}/lectures",
+    response_model=LectureUploadOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def upload_lecture(
+    subject_id: int,
+    request: Request,
+    response: Response,
+    file: Annotated[UploadFile, File()],
+    title: Annotated[str | None, Form()] = None,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+    settings: Settings = Depends(get_app_settings),  # noqa: B008
+):
+    lecture, reused = service.create_lecture_from_upload(
+        db, settings, user, subject_id, file.file, file.filename or "", title
+    )
+    worker = request.app.state.job_worker
+    if worker is not None:
+        worker.notify()
+    if reused:
+        response.status_code = status.HTTP_200_OK
+    out = service.lecture_out(db, lecture)
+    return LectureUploadOut(**out.model_dump(), reused=reused)
+
+
+@router.get("/subjects/{subject_id}/lectures", response_model=list[LectureOut])
+def list_lectures(
+    subject_id: int,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+):
+    return service.list_lectures(db, user, subject_id)
+
+
+@router.get("/lectures/{lecture_id}", response_model=LectureDetailOut)
+def get_lecture(
+    lecture_id: int,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+):
+    return service.lecture_detail(db, service.get_lecture(db, user, lecture_id))
+
+
+@router.patch("/lectures/{lecture_id}", response_model=LectureOut)
+def rename_lecture(
+    lecture_id: int,
+    body: LectureUpdate,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+):
+    return service.rename_lecture(db, user, lecture_id, body.title)
+
+
+@router.delete("/lectures/{lecture_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_lecture(
+    lecture_id: int,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+    settings: Settings = Depends(get_app_settings),  # noqa: B008
+):
+    service.delete_lecture(db, settings, user, lecture_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/lectures/{lecture_id}/slides", response_model=list[SlideOut])
+def list_slides(
+    lecture_id: int,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+):
+    return service.list_slides(db, user, lecture_id)
+
+
+@router.get("/lectures/{lecture_id}/slides/{number}/image")
+def slide_image(
+    lecture_id: int,
+    number: int,
+    size: Literal["thumb", "full"] = "full",
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+    settings: Settings = Depends(get_app_settings),  # noqa: B008
+):
+    path = service.slide_image(db, settings, user, lecture_id, number, size)
+    return FileResponse(
+        path, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"}
+    )

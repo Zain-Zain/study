@@ -9,6 +9,7 @@ from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
+from app.core.upload_limit import UploadSizeLimitMiddleware
 from app.db import make_engine, run_migrations
 from app.jobs.queue import recover_interrupted_jobs
 from app.jobs.worker import JobWorker
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(title="Lecture Study", docs_url="/docs", lifespan=lifespan)
     app.state.settings = settings
 
+    app.add_middleware(UploadSizeLimitMiddleware, max_upload_bytes=settings.max_upload_bytes)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

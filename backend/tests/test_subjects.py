@@ -88,3 +88,29 @@ def test_invalid_subject_body_reports_name_field(client, payload):
     r = client.post("/api/subjects", json=payload)
     assert r.status_code == 422
     assert "name" in r.json()["error"]["fields"]
+
+
+def test_get_subject(client):
+    s = client.post("/api/subjects", json={"name": "Physics"}).json()
+    r = client.get(f"/api/subjects/{s['id']}")
+    assert r.status_code == 200 and r.json()["name"] == "Physics"
+    assert client.get("/api/subjects/9999").status_code == 404
+
+
+def test_delete_subject_removes_lecture_files(client, settings, tmp_path):
+    import io
+
+    from tests.lecture_seed import four_page_pdf
+
+    data = four_page_pdf(tmp_path / "s.pdf").read_bytes()
+    s = client.post("/api/subjects", json={"name": "Physics"}).json()
+    r = client.post(
+        f"/api/subjects/{s['id']}/lectures",
+        files={"file": ("a.pdf", io.BytesIO(data), "application/pdf")},
+    )
+    assert r.status_code == 201
+    folders = [p.parent for p in settings.uploads_dir.glob("*/*/source.pdf")]
+    assert len(folders) == 1
+    assert client.delete(f"/api/subjects/{s['id']}").status_code == 204
+    assert not folders[0].exists()
+    assert client.get(f"/api/lectures/{r.json()['id']}").status_code == 404

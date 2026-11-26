@@ -16,6 +16,11 @@ class AppError(Exception):
         self.message = message
 
 
+def file_too_large(max_upload_bytes: int) -> AppError:
+    megabytes = max(1, max_upload_bytes // (1024 * 1024))
+    return AppError(413, "file_too_large", f"PDFs can be at most {megabytes} MB.")
+
+
 _LOCATIONS = {"body", "query", "path", "header", "cookie"}
 
 

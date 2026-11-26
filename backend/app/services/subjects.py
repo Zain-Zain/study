@@ -1,9 +1,12 @@
+from pathlib import Path
+
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models import Subject, User
+from app.models import Lecture, Subject, User
+from app.services.storage import lecture_dir, remove_lecture_dir
 
 
 def _not_found() -> AppError:
@@ -14,7 +17,7 @@ def _exists(name: str) -> AppError:
     return AppError(409, "subject_exists", f"You already have a subject called '{name}'.")
 
 
-def _get(db: Session, user: User, subject_id: int) -> Subject:
+def get_subject(db: Session, user: User, subject_id: int) -> Subject:
     subject = db.scalars(
         select(Subject).where(Subject.id == subject_id, Subject.user_id == user.id)
     ).one_or_none()
@@ -55,7 +58,7 @@ def create_subject(db: Session, user: User, name: str) -> Subject:
 
 
 def rename_subject(db: Session, user: User, subject_id: int, name: str) -> Subject:
-    subject = _get(db, user, subject_id)
+    subject = get_subject(db, user, subject_id)
     name_key = name.casefold()
     if _name_taken(db, user, name_key, exclude_id=subject.id):
         raise _exists(name)
@@ -65,6 +68,15 @@ def rename_subject(db: Session, user: User, subject_id: int, name: str) -> Subje
     return subject
 
 
-def delete_subject(db: Session, user: User, subject_id: int) -> None:
-    db.delete(_get(db, user, subject_id))
+def delete_subject(db: Session, user: User, subject_id: int, uploads_dir: Path) -> None:
+    subject = get_subject(db, user, subject_id)
+    keys = db.scalars(
+        select(Lecture.storage_key).where(
+            Lecture.subject_id == subject.id, Lecture.user_id == user.id
+        )
+    ).all()
+    directories = [lecture_dir(uploads_dir, user.id, key) for key in keys]
+    db.delete(subject)
     db.commit()
+    for directory in directories:
+        remove_lecture_dir(directory)
