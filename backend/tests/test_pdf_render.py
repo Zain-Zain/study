@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from app.pdf.render import render_pages
@@ -32,3 +33,27 @@ def test_render_reports_each_page(tmp_path: Path):
     results = list(render_pages(_make(tmp_path), out))
     assert [r.number for r in results] == [1, 2, 3]
     assert all(r.ok and r.error is None for r in results)
+
+
+@pytest.mark.parametrize("failing", ["002.png", "002-thumb.png"])
+def test_failed_page_leaves_no_files_and_others_render(tmp_path: Path, monkeypatch, failing: str):
+    out = tmp_path / "slides"
+    out.mkdir()
+    original_save = Image.Image.save
+
+    def flaky_save(self, fp, *args, **kwargs):
+        if Path(fp).name == failing:
+            raise OSError("disk full")
+        return original_save(self, fp, *args, **kwargs)
+
+    monkeypatch.setattr(Image.Image, "save", flaky_save)
+    results = list(render_pages(_make(tmp_path), out))
+    assert [r.ok for r in results] == [True, False, True]
+    assert results[1].error == "disk full"
+    assert results[0].error is None and results[2].error is None
+    assert sorted(p.name for p in out.iterdir()) == [
+        "001-thumb.png",
+        "001.png",
+        "003-thumb.png",
+        "003.png",
+    ]

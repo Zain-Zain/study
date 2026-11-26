@@ -21,6 +21,8 @@ def render_pages(path: Path, out_dir: Path) -> Iterator[RenderResult]:
     try:
         for index in range(len(document)):
             number = index + 1
+            full_path = out_dir / f"{number:03d}.png"
+            thumb_path = out_dir / f"{number:03d}-thumb.png"
             try:
                 page = document[index]
                 try:
@@ -30,10 +32,12 @@ def render_pages(path: Path, out_dir: Path) -> Iterator[RenderResult]:
                     page.close()
                 thumb = image.copy()
                 thumb.thumbnail((THUMB_EDGE, THUMB_EDGE))
-                image.save(out_dir / f"{number:03d}.png")
-                thumb.save(out_dir / f"{number:03d}-thumb.png")
+                image.save(full_path)
+                thumb.save(thumb_path)
                 yield RenderResult(number, True)
             except Exception as exc:  # noqa: BLE001 - report the failure, keep rendering
+                full_path.unlink(missing_ok=True)
+                thumb_path.unlink(missing_ok=True)
                 yield RenderResult(number, False, str(exc))
     finally:
         document.close()

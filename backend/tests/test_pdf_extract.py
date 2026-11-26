@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from app.pdf.extract import extract_pages, needs_vision
+from app.pdf import extract as extract_module
+from app.pdf.extract import PageExtract, extract_pages, needs_vision
 from tests.pdf_factory import (
     blank_page,
     bullet_above_title_page,
@@ -127,3 +128,25 @@ def test_text_over_sparse_grid_is_kept(tmp_path: Path):
     page = _page(tmp_path, sparse_grid_page(lines))
     assert "Gradient descent updates every weight" in page.text
     assert "using the slope of the loss surface" in page.text
+
+
+def test_failing_page_is_reported_and_iteration_continues(tmp_path: Path, monkeypatch):
+    path = make_pdf(
+        tmp_path / "a.pdf",
+        [text_page(t, ["Some body text for the slide"]) for t in ("Slide One", "Slide Two", "Slide Three")],
+    )
+    real = extract_module._extract_page
+    calls = []
+
+    def flaky(page):
+        calls.append(page.page_number)
+        if page.page_number == 2:
+            raise RuntimeError("boom")
+        return real(page)
+
+    monkeypatch.setattr(extract_module, "_extract_page", flaky)
+    pages = list(extract_pages(path))
+    assert pages[1] == PageExtract("", [], 0, 0.0, True, error="boom")
+    assert pages[0].blocks[0] == {"type": "heading", "text": "Slide One"} and pages[0].error is None
+    assert pages[2].blocks[0] == {"type": "heading", "text": "Slide Three"} and pages[2].error is None
+    assert calls == [1, 2, 3]
