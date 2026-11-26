@@ -73,8 +73,8 @@ Set in `backend/.env` (template: `backend/.env.example`). All are optional; defa
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DATABASE_URL` | `sqlite:///<repo>/backend/data/app.db` | Database connection string |
-| `UPLOADS_DIR` | `backend/data/uploads` | Where uploaded PDFs are stored |
+| `DATABASE_URL` | `sqlite:///<repo>/backend/data/app.db` (anchored to `backend/`, whatever the working directory) | Database connection string |
+| `UPLOADS_DIR` | `<repo>/backend/data/uploads` (anchored) | Where uploaded PDFs are stored |
 | `CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | Allowed browser origins (JSON list) |
 | `ANTHROPIC_API_KEY` | unset | Anthropic key; blank counts as unset |
 | `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Model used for all AI calls |
@@ -82,7 +82,7 @@ Set in `backend/.env` (template: `backend/.env.example`). All are optional; defa
 | `USER_MONTHLY_BUDGET_USD` | `0.25` | Per-user monthly spend cap |
 | `LOG_LEVEL` | `INFO` | Log level |
 
-The relative paths in `.env.example` resolve against the working directory, so start the backend from `backend/` as shown above.
+`DATABASE_URL` and `UPLOADS_DIR` are commented out in `.env.example` because the defaults already live under `backend/data/` regardless of the working directory. If you override them with relative paths, those resolve against the working directory, so start the backend from `backend/`.
 
 ## Database
 
