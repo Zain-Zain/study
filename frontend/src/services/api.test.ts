@@ -42,4 +42,27 @@ describe("apiFetch", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("<html>", { status: 200 }));
     await expect(apiFetch("/health")).rejects.toMatchObject({ status: 200, code: "invalid_response" });
   });
+  it("exposes validation fields on ApiError", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      json(422, { error: { code: "validation_error", message: "bad", fields: { name: "Too long" } } }));
+    const err = (await apiFetch("/subjects", { method: "POST" }).catch((e) => e)) as ApiError;
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.fields).toEqual({ name: "Too long" });
+  });
+  it("does not set Content-Type on a FormData body", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(200, {}));
+    await apiFetch("/upload", { method: "POST", body: new FormData() });
+    const headers = spy.mock.calls[0][1]!.headers as Headers;
+    expect(headers.has("Content-Type")).toBe(false);
+  });
+  it("sends application/json for a string body", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(200, {}));
+    await apiFetch("/subjects", { method: "POST", body: "{}" });
+    expect((spy.mock.calls[0][1]!.headers as Headers).get("Content-Type")).toBe("application/json");
+  });
+  it("keeps a caller-provided Accept", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(200, {}));
+    await apiFetch("/x", { headers: { Accept: "text/event-stream" } });
+    expect((spy.mock.calls[0][1]!.headers as Headers).get("Accept")).toBe("text/event-stream");
+  });
 });
