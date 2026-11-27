@@ -4,7 +4,6 @@ from typing import TypeVar
 
 import anthropic
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import event
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -32,17 +31,19 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 
-# Track flushed-but-uncommitted writes: SQLite allows one writer, so the usage row
-# (written in its own session) would block on them.
-@event.listens_for(Session, "after_flush")
-def _mark_flushed(session, flush_context) -> None:
-    session.info["pending_flush"] = True
+def _has_pending_writes(db: Session) -> bool:
+    """True if `db` holds writes that are not committed yet.
 
-
-@event.listens_for(Session, "after_commit")
-@event.listens_for(Session, "after_rollback")
-def _clear_flushed(session) -> None:
-    session.info.pop("pending_flush", None)
+    SQLite allows one writer, so the usage row (written in its own session) would
+    block on them. Checked directly instead of by listening for flush/commit events,
+    which a savepoint rollback or a close() without commit can leave out of step.
+    """
+    if db.new or db.dirty or db.deleted:
+        return True
+    if not db.in_transaction():
+        return False  # no connection bound yet: don't open one just to look
+    raw = db.connection().connection.dbapi_connection
+    return bool(getattr(raw, "in_transaction", False))
 
 
 class AnthropicService:
@@ -141,7 +142,7 @@ class AnthropicService:
         The usage row is committed in a separate session, and SQLite allows only one
         writer, so pending writes would make that commit fail.
         """
-        if db.new or db.dirty or db.deleted or db.info.get("pending_flush"):
+        if _has_pending_writes(db):
             raise RuntimeError(
                 "AnthropicService.parse needs a session with no pending writes; commit first"
             )

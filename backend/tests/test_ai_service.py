@@ -19,7 +19,7 @@ from app.ai.errors import (
 )
 from app.ai.prompts import SLIDE_VISION_SYSTEM, SlideReading, slide_vision_messages
 from app.db import utcnow
-from app.models import AiUsage
+from app.models import AiUsage, User
 from app.services.users import ensure_local_user
 from tests.anthropic_fake import (
     REQUEST_ID,
@@ -304,3 +304,35 @@ def test_debug_logging_keeps_sdk_loggers_at_info():
         root.setLevel(saved_root)
         for n, level in saved:
             logging.getLogger(n).setLevel(level)
+
+
+def test_savepoint_rollback_does_not_hide_an_outer_write(keyed, factory, db, user):
+    _pending_subject(db, user)
+    db.flush()  # outer write, still uncommitted
+    nested = db.begin_nested()
+    db.add(User(email="nested@example.com", monthly_budget_usd=1.0))
+    db.flush()
+    nested.rollback()
+    fake = FakeAnthropic()
+    with pytest.raises(RuntimeError, match="no pending writes"):
+        call(make_service(keyed, factory, fake), db, user)
+    assert fake.calls == 0
+
+
+def test_close_without_commit_leaves_no_stale_guard(keyed, factory, user):
+    with factory() as first:
+        _pending_subject(first, user)
+        first.flush()
+    # closed without a commit: the write is gone, and so is the guard
+    with factory() as fresh:
+        call(make_service(keyed, factory, FakeAnthropic()), fresh, user)
+    assert len(rows(factory)) == 1
+
+
+def test_guard_does_not_open_a_connection(keyed, factory, db, user):
+    from app.ai.service import _has_pending_writes
+
+    with factory() as fresh:
+        assert not fresh.in_transaction()
+        assert _has_pending_writes(fresh) is False
+        assert not fresh.in_transaction()
