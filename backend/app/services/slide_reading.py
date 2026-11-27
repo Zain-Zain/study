@@ -40,8 +40,7 @@ from app.services.usage import (
     cache_key,
     cache_put,
     check_budget,
-    month_bounds,
-    spent_usd,
+    effective_budget,
 )
 
 logger = logging.getLogger(__name__)
@@ -141,15 +140,7 @@ def _costs(
 
 
 def _budget(db: Session, settings: Settings, user: User) -> dict[str, Decimal]:
-    since, until = month_bounds(utcnow())
-    cap = Decimal(str(settings.app_monthly_budget_usd))
-    spent = spent_usd(db, since=since, until=until)
-    if not user.is_local:
-        user_cap = Decimal(str(user.monthly_budget_usd))
-        user_spent = spent_usd(db, since=since, until=until, user_id=user.id)
-        if user_cap - user_spent < cap - spent:
-            cap, spent = user_cap, user_spent
-    return {"cap": cap, "spent": spent, "remaining": max(cap - spent, Decimal(0))}
+    return effective_budget(db, settings, user)
 
 
 def _slides(db: Session, lecture: Lecture) -> list[Slide]:

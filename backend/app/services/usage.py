@@ -158,3 +158,16 @@ def cache_put(db: Session, *, user_id: int, key: str, operation: str, result: di
             db.flush()
     except IntegrityError:
         pass  # a concurrent writer stored the same key first
+
+
+def effective_budget(db: Session, settings: Settings, user: User) -> dict[str, Decimal]:
+    """The cap that bites first this month: the global one, or the user's when it is tighter."""
+    since, until = month_bounds(utcnow())
+    cap = Decimal(str(settings.app_monthly_budget_usd))
+    spent = spent_usd(db, since=since, until=until)
+    if not user.is_local:
+        user_cap = Decimal(str(user.monthly_budget_usd))
+        user_spent = spent_usd(db, since=since, until=until, user_id=user.id)
+        if user_cap - user_spent < cap - spent:
+            cap, spent = user_cap, user_spent
+    return {"cap": cap, "spent": spent, "remaining": max(cap - spent, Decimal(0))}
