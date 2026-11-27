@@ -19,7 +19,7 @@ def health(request: Request, settings: Settings = Depends(get_app_settings)) -> 
         "status": "ok",
         "database": "ok",
         "ai": {
-            "configured": settings.anthropic_api_key is not None,
+            "configured": request.app.state.ai.configured,
             "model": settings.anthropic_model,
         },
     }

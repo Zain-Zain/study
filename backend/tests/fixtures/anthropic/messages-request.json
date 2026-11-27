@@ -1,0 +1,51 @@
+{
+  "max_tokens": 2000,
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "image",
+          "source": {
+            "type": "base64",
+            "media_type": "image/png",
+            "data": "<base64 png>"
+          }
+        },
+        {
+          "type": "text",
+          "text": "Read this slide."
+        }
+      ]
+    }
+  ],
+  "model": "claude-haiku-5-5",
+  "output_config": {
+    "effort": "low",
+    "format": {
+      "schema": {
+        "type": "object",
+        "title": "SlideReading",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "All readable text on the slide, transcribed exactly",
+            "title": "Text"
+          },
+          "description": {
+            "type": "string",
+            "description": "What any diagrams, plots or screenshots show",
+            "title": "Description"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "description"
+        ]
+      },
+      "type": "json_schema"
+    }
+  },
+  "system": "You transcribe university lecture slides for a study app."
+}

@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
 
+from app.ai.service import AnthropicService
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_error_handlers
@@ -25,6 +26,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     session_factory = sessionmaker(engine, expire_on_commit=False)
     app.state.engine = engine
     app.state.session_factory = session_factory
+    app.state.ai = AnthropicService(settings, session_factory)
     with session_factory() as db:
         app.state.local_user_id = ensure_local_user(
             db, settings.user_monthly_budget_usd

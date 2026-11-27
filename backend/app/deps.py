@@ -4,6 +4,7 @@ from fastapi import Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.service import AnthropicService
 from app.core.config import Settings
 from app.models import User
 
@@ -15,6 +16,10 @@ def get_db(request: Request) -> Iterator[Session]:
 
 def get_app_settings(request: Request) -> Settings:
     return request.app.state.settings
+
+
+def get_ai(request: Request) -> AnthropicService:
+    return request.app.state.ai
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:  # noqa: B008

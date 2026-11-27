@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -12,6 +13,8 @@ from app.ai.errors import BudgetReached, RateLimited
 from app.core.config import Settings
 from app.db import utcnow
 from app.models import AiUsage, GenerationCache, User
+
+log = logging.getLogger(__name__)
 
 
 def month_bounds(now: datetime) -> tuple[datetime, datetime]:
@@ -80,6 +83,7 @@ def record_usage(
     if not breakdown and cache_total:
         write_5m = cache_total  # no breakdown reported: price at the 5-minute rate
     if pricing.price_for(model) is None:
+        log.warning("no price for model %r: recording cost 0 for %s", model, operation)
         cost = Decimal("0.000000")
     else:
         cost = pricing.cost_usd(
