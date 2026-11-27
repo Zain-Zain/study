@@ -13,6 +13,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
   const [confirming, setConfirming] = useState(false);
   const readBtn = useRef<HTMLButtonElement>(null);
   const refocus = useRef(false);
+  const status = useRef<HTMLDivElement>(null);
 
   const data = reading.data;
   const active = isJobActive(data);
@@ -48,7 +49,8 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
 
   function confirm() {
     start.mutate();
-    close(true);
+    status.current?.focus(); // the Confirm button is about to go away
+    close(false);
   }
 
   let body;
@@ -93,10 +95,20 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
   }
 
   const canRead = unread > 0 && data.configured && !active;
+  // Starting the job checks the worst case, so that is what must fit in what's left.
+  const tooBig = canRead && Number(data.worst_case_cost_usd) > Number(budget.remaining_usd);
 
   return (
     <section aria-label="Slide reading" className="mb-4 rounded-sm border border-line bg-paper-2 px-4 py-3">
-      <div aria-live="polite">{body}</div>
+      <div ref={status} tabIndex={-1} aria-live="polite" className="outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        {body}
+      </div>
+      {tooBig ? (
+        <p id="reading-too-big" className="mt-2 text-sm text-danger">
+          Reading these slides could cost up to {formatUsd(data.worst_case_cost_usd)}, more than the{" "}
+          {formatUsd(budget.remaining_usd)} left this month.
+        </p>
+      ) : null}
       {failed && job?.error ? (
         <div role="alert" className="mt-2 rounded-sm border border-danger/40 bg-paper px-3 py-2 text-sm text-danger">
           {job.error}
@@ -112,7 +124,8 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
           ref={readBtn}
           variant="primary"
           className="mt-3"
-          disabled={start.isPending}
+          disabled={start.isPending || tooBig}
+          aria-describedby={tooBig ? "reading-too-big" : undefined}
           onClick={() => {
             start.reset();
             setConfirming(true);
@@ -133,7 +146,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
             {formatUsd(budget.remaining_usd)} of {formatUsd(budget.cap_usd)} left this month.
           </p>
           <div className="flex gap-2">
-            <Button variant="primary" disabled={start.isPending} onClick={confirm}>
+            <Button variant="primary" disabled={start.isPending || tooBig} onClick={confirm}>
               Confirm
             </Button>
             <Button autoFocus onClick={() => close(true)}>

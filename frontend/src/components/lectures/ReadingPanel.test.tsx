@@ -155,4 +155,34 @@ describe("ReadingPanel", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("button", { name: "Read 3 slides" })).toHaveFocus();
   });
+
+  it("disables reading and says why when the worst case is more than what's left", async () => {
+    state = reading({
+      worst_case_cost_usd: "0.600000",
+      budget: { cap_usd: "5.0", spent_usd: "4.5", remaining_usd: "0.5" },
+    });
+    renderPanel();
+    expect(await screen.findByRole("button", { name: "Read 3 slides" })).toBeDisabled();
+    expect(
+      screen.getByText("Reading these slides could cost up to $0.60, more than the $0.50 left this month."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps reading enabled when the worst case fits", async () => {
+    renderPanel();
+    expect(await screen.findByRole("button", { name: "Read 3 slides" })).toBeEnabled();
+    expect(screen.queryByText(/could cost up to/)).not.toBeInTheDocument();
+  });
+
+  it("moves focus to the status region after Confirm", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Read 3 slides" }));
+    state = reading({ job: job("running", 1, 3) });
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    await screen.findByRole("progressbar");
+    const region = document.querySelector("[aria-live='polite']");
+    expect(region).toHaveFocus();
+    expect(region).toHaveAttribute("tabindex", "-1");
+  });
 });

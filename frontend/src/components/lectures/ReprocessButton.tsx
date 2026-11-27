@@ -4,7 +4,7 @@ import { useReprocess } from "../../services/lectures";
 import { Button } from "../ui/Button";
 import { ErrorNotice } from "../ui/ErrorNotice";
 
-export function ReprocessButton({ lectureId }: { lectureId: number }) {
+export function ReprocessButton({ lectureId, onStarted }: { lectureId: number; onStarted?: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const reprocess = useReprocess(lectureId);
   const button = useRef<HTMLButtonElement>(null);
@@ -45,7 +45,11 @@ export function ReprocessButton({ lectureId }: { lectureId: number }) {
         <Button
           variant="primary"
           disabled={reprocess.isPending}
-          onClick={() => reprocess.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+          onClick={() => reprocess.mutate(undefined, { onSuccess: () => {
+                onStarted?.();
+                setConfirming(false);
+              },
+            })}
         >
           Confirm
         </Button>

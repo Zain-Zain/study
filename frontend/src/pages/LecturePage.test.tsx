@@ -283,7 +283,8 @@ describe("LecturePage", () => {
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/lectures/7/reprocess" && init?.method === "POST")).toBe(true),
     );
-    expect(await screen.findByText("Waiting to start")).toBeInTheDocument();
+    const waiting = await screen.findByText("Waiting to start");
+    expect(waiting.closest("[aria-live='polite']")).toHaveFocus();
   });
 
   it("process again is cancelled with Escape and focus returns", async () => {

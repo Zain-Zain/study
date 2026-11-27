@@ -114,6 +114,7 @@ export default function LecturePage() {
   const ready = lecture.data?.status === "ready";
   const reading = useReading(lectureId, ready);
   const slides = useSlides(lectureId, ready, isJobActive(reading.data));
+  const statusRegion = useRef<HTMLDivElement>(null);
 
   if (lecture.error instanceof ApiError && lecture.error.status === 404) {
     return (
@@ -145,12 +146,12 @@ export default function LecturePage() {
       ) : null}
       <div className="mb-6 border-b border-line pb-3">
         <LectureTitle lecture={data} />
-        <div className="mt-2">
+        <div ref={statusRegion} tabIndex={-1} aria-live="polite" className="mt-2 outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <LectureStatus lecture={data} />
         </div>
         {data.status === "ready" || data.status === "failed" ? (
           <div className="mt-3">
-            <ReprocessButton lectureId={lectureId} />
+            <ReprocessButton lectureId={lectureId} onStarted={() => statusRegion.current?.focus()} />
           </div>
         ) : null}
       </div>

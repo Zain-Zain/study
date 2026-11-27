@@ -32,7 +32,9 @@ describe("SlideList reading", () => {
     expect(items[0]).toHaveTextContent("Read by Claude");
     expect(screen.getByText(/y = mx \+ c/)).toHaveClass("whitespace-pre-wrap");
     expect(screen.getByText("What the slide shows")).toBeInTheDocument();
-    expect(screen.getByText("A line through points.")).toBeInTheDocument();
+    expect(screen.getByText("A line through points.")).toHaveClass("whitespace-pre-wrap");
+    // sits under the page's h2 "Slides", so no skipped level
+    expect(screen.getByRole("heading", { level: 3, name: "Read by Claude" })).toBeInTheDocument();
     expect(screen.getAllByText("Needs image reading")).toHaveLength(1);
     expect(items[1]).toHaveTextContent("Needs image reading");
   });
@@ -48,6 +50,6 @@ describe("SlideList reading", () => {
     expect(screen.getAllByText("Read by Claude")).toHaveLength(2);
     expect(screen.queryByText("Needs image reading")).not.toBeInTheDocument();
     expect(screen.getByText("A bar chart.")).toBeInTheDocument();
-    expect(document.querySelector(".whitespace-pre-wrap")).toBeNull();
+    expect(document.querySelector("p.font-serif")).toBeNull(); // no empty text paragraph
   });
 });
