@@ -237,3 +237,21 @@ def test_generation_job_past_cap_gets_its_own_message(factory, settings):
             "Generating was interrupted too many times. "
             "Start it again; finished parts are reused at no cost."
         )
+
+
+def test_ai_client_left_open_when_worker_does_not_stop(settings, monkeypatch):
+    async def stuck(self, timeout=10):
+        return False
+
+    monkeypatch.setattr(JobWorker, "stop", stuck)
+    closed = []
+    with TestClient(create_app(settings.model_copy(update={"jobs_worker_enabled": True}))) as c:
+        monkeypatch.setattr(c.app.state.ai, "close", lambda: closed.append(1))
+    assert closed == []
+
+
+def test_ai_client_closed_after_worker_stops(settings, monkeypatch):
+    closed = []
+    with TestClient(create_app(settings.model_copy(update={"jobs_worker_enabled": True}))) as c:
+        monkeypatch.setattr(c.app.state.ai, "close", lambda: closed.append(1))
+    assert closed == [1]
