@@ -59,6 +59,39 @@ def check_hourly_limit(db: Session, settings: Settings, user: User) -> None:
         raise RateLimited()
 
 
+def usage_figures(model: str, usage: dict | None) -> dict:
+    """Token counts and cost for a usage dict, as record_usage stores them."""
+    u = usage or {}
+    input_tokens = u.get("input_tokens") or 0
+    output_tokens = u.get("output_tokens") or 0
+    cache_total = u.get("cache_creation_input_tokens") or 0
+    cache_read = u.get("cache_read_input_tokens") or 0
+    breakdown = u.get("cache_creation") or {}
+    write_5m = breakdown.get("ephemeral_5m_input_tokens") or 0
+    write_1h = breakdown.get("ephemeral_1h_input_tokens") or 0
+    if not breakdown and cache_total:
+        write_5m = cache_total  # no breakdown reported: price at the 5-minute rate
+    if pricing.price_for(model) is None:
+        log.warning("no price for model %r: recording cost 0", model)
+        cost = Decimal("0.000000")
+    else:
+        cost = pricing.cost_usd(
+            model,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            cache_creation_5m=write_5m,
+            cache_creation_1h=write_1h,
+            cache_read=cache_read,
+        )
+    return {
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "cache_creation_input_tokens": cache_total,
+        "cache_read_input_tokens": cache_read,
+        "cost_usd": cost,
+    }
+
+
 def record_usage(
     db: Session,
     *,
@@ -72,38 +105,13 @@ def record_usage(
     error_code: str | None = None,
     request_id: str | None = None,
 ) -> AiUsage:
-    u = usage or {}
-    input_tokens = u.get("input_tokens") or 0
-    output_tokens = u.get("output_tokens") or 0
-    cache_total = u.get("cache_creation_input_tokens") or 0
-    cache_read = u.get("cache_read_input_tokens") or 0
-    breakdown = u.get("cache_creation") or {}
-    write_5m = breakdown.get("ephemeral_5m_input_tokens") or 0
-    write_1h = breakdown.get("ephemeral_1h_input_tokens") or 0
-    if not breakdown and cache_total:
-        write_5m = cache_total  # no breakdown reported: price at the 5-minute rate
-    if pricing.price_for(model) is None:
-        log.warning("no price for model %r: recording cost 0 for %s", model, operation)
-        cost = Decimal("0.000000")
-    else:
-        cost = pricing.cost_usd(
-            model,
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            cache_creation_5m=write_5m,
-            cache_creation_1h=write_1h,
-            cache_read=cache_read,
-        )
+    figures = usage_figures(model, usage)
     row = AiUsage(
         user_id=user_id,
         lecture_id=lecture_id,
         operation=operation,
         model=model,
-        input_tokens=input_tokens,
-        output_tokens=output_tokens,
-        cache_creation_input_tokens=cache_total,
-        cache_read_input_tokens=cache_read,
-        cost_usd=cost,
+        **figures,
         latency_ms=latency_ms,
         status=status,
         error_code=error_code,

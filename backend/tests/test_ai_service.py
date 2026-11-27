@@ -220,3 +220,57 @@ def test_health_uses_service_configured(settings):
     )
     with TestClient(create_app(s)) as c:
         assert c.get("/api/health").json()["ai"]["configured"] is False
+
+
+def _pending_subject(db, user):
+    from app.models import Subject
+
+    s = Subject(user_id=user.id, name="Pending", name_key="pending")
+    db.add(s)
+    return s
+
+
+def test_flushed_uncommitted_write_is_refused(keyed, factory, db, user):
+    _pending_subject(db, user)
+    db.flush()
+    fake = FakeAnthropic()
+    with pytest.raises(RuntimeError, match="no pending writes"):
+        call(make_service(keyed, factory, fake), db, user)
+    assert fake.calls == 0
+
+
+def test_unflushed_write_is_refused(keyed, factory, db, user):
+    _pending_subject(db, user)
+    fake = FakeAnthropic()
+    with pytest.raises(RuntimeError, match="no pending writes"):
+        call(make_service(keyed, factory, fake), db, user)
+    assert fake.calls == 0
+
+
+def test_succeeds_after_caller_commits(keyed, factory, db, user):
+    _pending_subject(db, user)
+    db.flush()
+    db.commit()
+    call(make_service(keyed, factory, FakeAnthropic()), db, user)
+    assert len(rows(factory)) == 1
+
+
+def test_usage_write_failure_is_ai_unavailable(keyed, factory, db, user, caplog, monkeypatch):
+    from sqlalchemy.exc import OperationalError
+
+    import app.ai.service as service_module
+
+    def boom(*a, **k):
+        raise OperationalError("INSERT", {}, Exception("database is locked"))
+
+    monkeypatch.setattr(service_module, "record_usage", boom)
+    caplog.set_level(logging.INFO)
+    with pytest.raises(AiUnavailable) as info:
+        call(make_service(keyed, factory, FakeAnthropic()), db, user)
+    assert isinstance(info.value.__cause__, OperationalError)
+    infos = [r for r in caplog.records if r.levelno == logging.INFO and "ai call" in r.message]
+    assert infos and "in=1512" in infos[0].message and REQUEST_ID in infos[0].message
+    assert any(r.levelno == logging.ERROR for r in caplog.records)
+    assert caplog.records.index(infos[0]) < caplog.records.index(
+        next(r for r in caplog.records if r.levelno == logging.ERROR)
+    )
