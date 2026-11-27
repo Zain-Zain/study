@@ -244,3 +244,22 @@ def test_start_reading_errors(factory, keyed):
     with pytest.raises(AppError) as exc:
         start(factory, keyed, service, lecture_id)
     assert exc.value.code == "job_running"
+
+
+def test_estimate_includes_measured_overhead(tmp_path):
+    from app.ai import pricing
+    from app.ai.prompts import SLIDE_VISION_SYSTEM
+    from app.services.slide_reading import (
+        PER_SLIDE_OVERHEAD_TOKENS,
+        estimate_slide_input_tokens,
+    )
+    from tests.reading_seed import png_bytes
+
+    assert PER_SLIDE_OVERHEAD_TOKENS == 450
+    png = tmp_path / "s.png"
+    png.write_bytes(png_bytes(1280, 720))
+    assert estimate_slide_input_tokens(png, "abc") == (
+        pricing.image_tokens(1280, 720)
+        + pricing.text_tokens(SLIDE_VISION_SYSTEM + "abc")
+        + 450
+    )

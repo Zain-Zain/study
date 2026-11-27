@@ -48,6 +48,7 @@ logger = logging.getLogger(__name__)
 VISION_MAX_TOKENS = 4000
 VISION_EFFORT = "low"
 TYPICAL_OUTPUT_TOKENS = 600
+PER_SLIDE_OVERHEAD_TOKENS = 450  # measured on real slides, covers the schema and message framing
 READ_JOB = "read_slides"
 OPERATION = "slide_vision"
 _FALLBACK_SIZE = (1280, 720)
@@ -99,7 +100,7 @@ def estimate_slide_input_tokens(png_path: Path, extracted_text: str) -> int:
     return (
         pricing.image_tokens(width, height)
         + pricing.text_tokens(SLIDE_VISION_SYSTEM + extracted_text)
-        + 50
+        + PER_SLIDE_OVERHEAD_TOKENS
     )
 
 
