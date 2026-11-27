@@ -42,4 +42,12 @@ describe("SlideList reading", () => {
     expect(screen.getByText("Claude declined to process this content.")).toBeInTheDocument();
     expect(screen.getByText("Needs image reading")).toBeInTheDocument();
   });
+
+  it("counts a text-free slide as read and still shows its description", () => {
+    render(<SlideList lectureId={7} slides={[slide(1, { vision_text: "", vision_description: "A bar chart." })]} />);
+    expect(screen.getAllByText("Read by Claude")).toHaveLength(2);
+    expect(screen.queryByText("Needs image reading")).not.toBeInTheDocument();
+    expect(screen.getByText("A bar chart.")).toBeInTheDocument();
+    expect(document.querySelector(".whitespace-pre-wrap")).toBeNull();
+  });
 });

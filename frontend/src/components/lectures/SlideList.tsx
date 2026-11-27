@@ -30,7 +30,7 @@ export function SlideList({ lectureId, slides }: { lectureId: number; slides: Sl
           <div className="min-w-0 flex-1">
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs text-ink-muted">{slide.number}</span>
-              {slide.vision_text ? (
+              {slide.vision_text !== null ? (
                 <span className="rounded-sm border border-line bg-paper-2 px-1.5 py-0.5 text-xs font-medium">
                   Read by Claude
                 </span>
@@ -41,10 +41,12 @@ export function SlideList({ lectureId, slides }: { lectureId: number; slides: Sl
               ) : null}
             </div>
             <SlideBlocks blocks={slide.blocks} />
-            {slide.vision_text ? (
+            {slide.vision_text !== null ? (
               <section className="mt-3 border-t border-line pt-2">
                 <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Read by Claude</h4>
-                <p className="whitespace-pre-wrap break-words font-serif text-base">{slide.vision_text}</p>
+                {slide.vision_text ? (
+                  <p className="whitespace-pre-wrap break-words font-serif text-base">{slide.vision_text}</p>
+                ) : null}
                 {slide.vision_description ? (
                   <>
                     <p className="mt-2 text-xs font-medium text-ink-muted">What the slide shows</p>
