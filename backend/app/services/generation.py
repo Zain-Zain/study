@@ -286,13 +286,15 @@ def get_summary(db: Session, lecture: Lecture) -> SummaryOut:
     return SummaryOut(sections=row.sections, created_at=row.created_at)
 
 
-def _fresh_result(kind: str) -> dict:
+def _fresh_result(kind: str, deck_id: int | None = None) -> dict:
     result: dict = {
         "added": 0,
         "weak": 0,
         "dropped": {"citation": 0, "cloze": 0, "duplicate": 0, "shape": 0},
         "skipped_groups": 0,
     }
+    if kind == "cards":
+        result["deck_id"] = deck_id
     if kind == "quiz":
         result["quiz_id"] = None
     if kind == "summary":
@@ -408,7 +410,7 @@ def generate_material(
 
     groups = make_groups(_slides(db, lecture_id))
     targets = group_targets(groups, base.get("count", 1))
-    result = _fresh_result(kind)
+    result = _fresh_result(kind, deck_id)
     sections: list[dict] = []
 
     if kind == "quiz":

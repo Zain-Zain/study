@@ -123,6 +123,7 @@ def test_cards_job_adds_drafts_with_citations_and_support(factory, keyed):
         "weak": 1,
         "dropped": {"citation": 1, "cloze": 0, "duplicate": 0, "shape": 0},
         "skipped_groups": 0,
+        "deck_id": deck_id,
     }
     assert count(factory, AiUsage) == 1
     assert count(factory, GenerationCache) == 1
