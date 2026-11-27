@@ -206,6 +206,18 @@ describe("SubjectPage", () => {
     expect(await screen.findByRole("link", { name: "Finals" })).toHaveAttribute("href", "/library/decks/3");
   });
 
+  it("returns focus to New deck after cancel and create", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "New deck" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "New deck" })).toHaveFocus());
+    await user.click(screen.getByRole("button", { name: "New deck" }));
+    await user.type(screen.getByRole("textbox", { name: "Deck name" }), "Finals");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "New deck" })).toHaveFocus());
+  });
+
   it("shows a duplicate deck name error", async () => {
     const user = userEvent.setup();
     renderPage();

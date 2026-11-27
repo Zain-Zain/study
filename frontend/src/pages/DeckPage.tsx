@@ -1,5 +1,5 @@
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { CardEditor } from "../components/cards/CardEditor";
 import { CardView } from "../components/cards/CardView";
@@ -123,7 +123,7 @@ function isTyping(target: EventTarget | null) {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
+function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardStatus; tabsRef: RefObject<HTMLDivElement | null> }) {
   const cards = useCards(deck.id, status);
   const update = useUpdateCard(deck.id);
   const create = useCreateCard(deck.id);
@@ -132,7 +132,9 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [adding, setAdding] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; n: number } | null>(null);
+  const announce = (text: string) => setNotice((prev) => ({ text, n: (prev?.n ?? 0) + 1 }));
+  const refocusNew = useRef(false);
   const focusId = useRef<number | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const newBtn = useRef<HTMLButtonElement>(null);
@@ -143,9 +145,19 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
 
   useEffect(() => {
     if (focusId.current === null || editingId !== null) return;
-    listRef.current?.querySelector<HTMLElement>(`[data-card-id="${focusId.current}"]`)?.focus();
+    const target =
+      focusId.current === -1
+        ? tabsRef.current
+        : listRef.current?.querySelector<HTMLElement>(`[data-card-id="${focusId.current}"]`);
+    target?.focus();
     focusId.current = null;
-  }, [editingId, list.length]);
+  }, [editingId, list.length, tabsRef]);
+
+  useEffect(() => {
+    if (adding || !refocusNew.current) return;
+    newBtn.current?.focus();
+    refocusNew.current = false;
+  }, [adding]);
 
   function setStatus(card: Card, next: CardStatus) {
     if (card.status === next) return;
@@ -153,6 +165,9 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
     const neighbour = list[index + 1] ?? list[index - 1] ?? null;
     update.mutate({ id: card.id, status: next }, { onSuccess: () => setSelectedId(neighbour?.id ?? null) });
     setSelectedId(neighbour?.id ?? null);
+    focusId.current = neighbour?.id ?? -1;
+    const verb = next === "approved" ? "Approved" : next === "rejected" ? "Rejected" : "Moved to drafts";
+    announce(`${verb}. ${plural(list.length - 1, "card", "cards")} left.`);
   }
 
   function startEdit(card: Card) {
@@ -175,7 +190,7 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
         if (list.length === 0) return;
         const next = index < 0 ? 0 : Math.min(list.length - 1, Math.max(0, index + (event.key === "j" ? 1 : -1)));
         setSelectedId(list[next].id);
-        listRef.current?.querySelector<HTMLElement>(`[data-card-id="${list[next].id}"]`)?.scrollIntoView?.({ block: "nearest" });
+        listRef.current?.querySelector<HTMLElement>(`[data-card-id="${list[next].id}"]`)?.focus();
       } else if (current && event.key === "a") {
         setStatus(current, "approved");
       } else if (current && event.key === "r") {
@@ -190,9 +205,9 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
   });
 
   function closeAdd() {
+    refocusNew.current = true;
     setAdding(false);
     create.reset();
-    newBtn.current?.focus();
   }
 
   return (
@@ -225,7 +240,7 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
                 approveAll.mutate(undefined, {
                   onSuccess: ({ approved }) => {
                     setConfirming(false);
-                    setNotice(`Approved ${plural(approved, "card", "cards")}.`);
+                    announce(`Approved ${plural(approved, "card", "cards")}.`);
                   },
                 })
               }
@@ -257,7 +272,7 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
             onSubmit={(values) =>
               create.mutate(values, {
                 onSuccess: () => {
-                  setNotice("Card added to Approved.");
+                  announce("Card added to Approved.");
                   closeAdd();
                 },
               })
@@ -267,7 +282,7 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
       ) : null}
 
       <div role="status" className="text-sm text-ink-muted">
-        {notice}
+        {notice ? <span key={notice.n}>{notice.text}</span> : null}
       </div>
 
       {update.error && editingId === null ? (
@@ -300,7 +315,7 @@ function CardList({ deck, status }: { deck: Deck; status: CardStatus }) {
                 tabIndex={-1}
                 aria-current={card.id === selectedId ? "true" : undefined}
                 onClick={() => setSelectedId(card.id)}
-                className={`rounded-sm border bg-paper px-4 py-3 outline-none ${
+                className={`rounded-sm border bg-paper px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   card.id === selectedId ? "border-accent ring-2 ring-accent" : "border-line"
                 }`}
               >
@@ -349,6 +364,7 @@ export default function DeckPage() {
   const deck = useDeck(deckId);
   const subject = useSubject(deck.data?.subject_id);
   const [status, setStatus] = useState<CardStatus>("draft");
+  const tabsRef = useRef<HTMLDivElement>(null);
 
   if (deck.error instanceof ApiError && deck.error.status === 404) {
     return (
@@ -374,7 +390,7 @@ export default function DeckPage() {
         <DeckTitle deck={deck.data} />
       </div>
 
-      <div role="tablist" aria-label="Card status" className="mb-4 flex gap-1 border-b border-line">
+      <div ref={tabsRef} tabIndex={-1} role="tablist" aria-label="Card status" className="mb-4 flex gap-1 border-b border-line outline-none">
         {TABS.map((tab) => (
           <button
             key={tab.status}
@@ -392,7 +408,7 @@ export default function DeckPage() {
       </div>
 
       <div role="tabpanel" aria-label={TABS.find((t) => t.status === status)?.label}>
-        <CardList key={status} deck={deck.data} status={status} />
+        <CardList key={status} deck={deck.data} status={status} tabsRef={tabsRef} />
       </div>
     </>
   );

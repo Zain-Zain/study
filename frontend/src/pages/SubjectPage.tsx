@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { Breadcrumb } from "../components/layout/Breadcrumb";
 import { LectureStatus } from "../components/lectures/LectureStatus";
@@ -23,7 +23,17 @@ function DecksSection({ subjectId }: { subjectId: number }) {
   const create = useCreateDeck(subjectId);
   const [adding, setAdding] = useState(false);
 
+  const newBtn = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+
+  useEffect(() => {
+    if (adding || !refocus.current) return;
+    newBtn.current?.focus();
+    refocus.current = false;
+  }, [adding]);
+
   function close() {
+    refocus.current = true;
     setAdding(false);
     create.reset();
   }
@@ -35,7 +45,7 @@ function DecksSection({ subjectId }: { subjectId: number }) {
           Decks
         </h2>
         {adding ? null : (
-          <Button onClick={() => setAdding(true)}>
+          <Button ref={newBtn} onClick={() => setAdding(true)}>
             <Plus aria-hidden className="size-4" />
             New deck
           </Button>

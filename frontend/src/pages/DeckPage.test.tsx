@@ -211,4 +211,45 @@ describe("DeckPage", () => {
     await user.click(screen.getByRole("button", { name: "Rename deck" }));
     expect(screen.getByRole("textbox", { name: "Deck name" })).toHaveValue("Midterm");
   });
+
+  it("restores focus to New card after cancel and after add", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "New card" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "New card" })).toHaveFocus());
+
+    await user.click(screen.getByRole("button", { name: "New card" }));
+    await user.type(screen.getByLabelText("Front"), "Mine");
+    await user.click(screen.getByRole("button", { name: "Add card" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "New card" })).toHaveFocus());
+  });
+
+  it("moves focus to the next card and announces after approving with the button", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const first = (await screen.findByText("Question 1")).closest("li")!;
+    await user.click(within(first).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(screen.queryByText("Question 1")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Question 2").closest("li")).toHaveFocus());
+    expect(screen.getByRole("status")).toHaveTextContent("Approved. 2 cards left.");
+  });
+
+  it("focuses the tab list when the last card leaves", async () => {
+    cards = [mk(1)];
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Question 1");
+    await user.keyboard("jr");
+    await waitFor(() => expect(screen.getByRole("tablist")).toHaveFocus());
+    expect(screen.getByRole("status")).toHaveTextContent("Rejected. 0 cards left.");
+  });
+
+  it("j moves real focus to the selected card", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Question 1");
+    await user.keyboard("jj");
+    expect(screen.getByText("Question 2").closest("li")).toHaveFocus();
+  });
 });
