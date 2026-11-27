@@ -98,5 +98,5 @@ export function SlideBlocks({ blocks }: { blocks: Block[] }) {
       );
     }
   }
-  return <div className="space-y-2">{out}</div>;
+  return <div className="space-y-2 [overflow-wrap:anywhere]">{out}</div>;
 }
