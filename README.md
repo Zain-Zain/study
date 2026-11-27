@@ -62,13 +62,13 @@ it pulls the text out of every slide (headings, bullets, tables) and renders eac
 
 ## reading the image slides
 
-on a lecture page you click read. it shows a cost estimate first and you confirm it before anything gets sent. it only reads the flagged slides, and you can pick just some of them if you want.
+on a lecture page you click read. it shows a cost estimate first and you confirm it before anything gets sent. it only reads the flagged slides. the ui reads all the flagged ones (the api can do specific slides but theres no button for that yet).
 
-every reading is cached by the slide image, so reading something twice or re-uploading the same lecture costs nothing. "process again" re-extracts the text and brings the readings back for free.
+readings are cached per lecture file + slide number, so reading twice or re-uploading the same pdf costs nothing (changing the prompt or model means reading again). "process again" re-extracts the text and brings the readings back for free.
 
 ## usage and costs
 
-the usage page shows what ive spent this month and per day. theres a monthly cap (`APP_MONTHLY_BUDGET_USD`, 5 by default). if a read would go over it, it gets blocked before the call, not after.
+the usage page shows what ive spent this month and per day. theres a monthly cap (`APP_MONTHLY_BUDGET_USD`, 5 by default). if a read would go over it, it gets blocked before the call, not after. the check uses a worst-case estimate, so a read can get blocked a bit before you actually hit the cap.
 
 ## tests
 
