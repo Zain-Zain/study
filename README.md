@@ -86,7 +86,7 @@ the dashboard shows whats due, a streak, the last 2 weeks of reviews and the dec
 
 ## asking questions
 
-the assistant page is a chat about your lectures. start a new chat and pick what it searches: all your lectures, one subject or a single lecture. it answers from your slides and puts a little S3 style link after each claim that jumps to that slide. if the lectures dont cover something it says so, and anything it adds from its own knowledge is marked as general knowledge. a question costs about a hundredth of a cent
+the assistant page is a chat about your lectures. start a new chat and pick what it searches: all your lectures, one subject or a single lecture. it answers from your slides and puts a little S3 style link after each claim that jumps to that slide. if the lectures dont cover something it says so, and anything it adds from its own knowledge is marked as general knowledge. a question costs well under a tenth of a cent
 
 ## usage and costs
 
