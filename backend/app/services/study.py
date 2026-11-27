@@ -13,8 +13,7 @@ from app.schemas.study import (
     StudyCardOut,
     StudyQueueOut,
 )
-from app.services.cards import _out, get_card
-from app.services.common import get_owned
+from app.services.cards import card_out, get_card
 from app.services.decks import get_deck
 from app.study.sm2 import Sm2State, apply_rating, next_due, preview
 
@@ -69,18 +68,27 @@ def _count(db: Session, query: Select) -> int:
     return db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0
 
 
-def _study_card(db: Session, card: Card, is_new: bool) -> StudyCardOut:
-    deck_name = db.scalars(select(Deck.name).where(Deck.id == card.deck_id)).one()
-    title = None
-    if card.lecture_id is not None:
-        title = db.scalars(select(Lecture.title).where(Lecture.id == card.lecture_id)).first()
-    previews = preview(Sm2State(card.easiness, card.repetitions, card.interval_days))
-    return StudyCardOut(
-        **_out(card, title).model_dump(),
-        deck_name=deck_name,
-        previews={str(q): days for q, days in previews.items()},
-        is_new=is_new,
+def _fetch(db: Session, query: Select, is_new: bool) -> list[StudyCardOut]:
+    """Run a card query with deck name and lecture title joined in, in one round trip."""
+    rows = db.execute(
+        query.join(Deck, Deck.id == Card.deck_id)
+        .outerjoin(Lecture, Lecture.id == Card.lecture_id)
+        .add_columns(Deck.name, Lecture.title)
     )
+    return [
+        StudyCardOut(
+            **card_out(card, title).model_dump(),
+            deck_name=deck_name,
+            previews={
+                str(q): days
+                for q, days in preview(
+                    Sm2State(card.easiness, card.repetitions, card.interval_days)
+                ).items()
+            },
+            is_new=is_new,
+        )
+        for card, deck_name, title in rows
+    ]
 
 
 def build_queue(
@@ -101,10 +109,10 @@ def build_queue(
     new_query = new_cards_query(user, deck_id)
     new_count = min(allowed_new, _count(db, new_query))
 
-    due = list(db.scalars(due_query.limit(limit)))
+    due = _fetch(db, due_query.limit(limit), False)
     room = max(0, limit - len(due))
-    new = list(db.scalars(new_query.limit(min(room, new_count)))) if room and new_count else []
-    cards = [_study_card(db, c, False) for c in due] + [_study_card(db, c, True) for c in new]
+    new = _fetch(db, new_query.limit(min(room, new_count)), True) if room and new_count else []
+    cards = due + new
     return StudyQueueOut(
         cards=cards,
         due_count=due_count,
@@ -162,7 +170,11 @@ def rate_card(
 
 
 def undo_review(db: Session, user: User, review_id: int, now: datetime) -> int:
-    review = get_owned(db, Review, review_id, user, message="Review not found.")
+    review = db.get(Review, review_id)
+    if review is None:  # already undone, or never existed
+        raise AppError(409, "nothing_to_undo", "There's nothing to undo.")
+    if review.user_id != user.id:
+        raise AppError(404, "not_found", "Review not found.")
     latest = db.scalars(
         select(Review)
         .where(Review.user_id == user.id)

@@ -34,7 +34,7 @@ def _check(card_type: str, front: str, back: str) -> str:
     return front
 
 
-def _out(card: Card, lecture_title: str | None) -> CardOut:
+def card_out(card: Card, lecture_title: str | None) -> CardOut:
     out = CardOut.model_validate(card)
     out.lecture_title = lecture_title
     return out
@@ -60,7 +60,7 @@ def list_cards(db: Session, user: User, deck_id: int, status: str | None) -> lis
     )
     if status is not None:
         query = query.where(Card.status == status)
-    return [_out(card, title) for card, title in db.execute(query)]
+    return [card_out(card, title) for card, title in db.execute(query)]
 
 
 def create_card(db: Session, user: User, deck_id: int, body: CardCreate) -> CardOut:
@@ -80,7 +80,7 @@ def create_card(db: Session, user: User, deck_id: int, body: CardCreate) -> Card
     )
     db.add(card)
     db.commit()
-    return _out(card, None)
+    return card_out(card, None)
 
 
 def update_card(db: Session, user: User, card_id: int, body: CardUpdate) -> CardOut:
@@ -96,7 +96,7 @@ def update_card(db: Session, user: User, card_id: int, body: CardUpdate) -> Card
     if body.status is not None:
         card.status = body.status
     db.commit()
-    return _out(card, _title(db, card))
+    return card_out(card, _title(db, card))
 
 
 def delete_card(db: Session, user: User, card_id: int) -> None:

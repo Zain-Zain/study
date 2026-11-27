@@ -106,17 +106,21 @@ def test_limit(client, factory, clock):
 def test_new_card_cap(client, factory, clock):
     did = setup_deck(client)
     ids = [add(factory, client, did, f"n{i}") for i in range(5)]
+    add(factory, client, did, "due", due_at=NOW - timedelta(hours=1))
     client.patch("/api/settings/study", json={"new_cards_per_day": 2})
     r = queue(client)
-    assert len(r.json()["cards"]) == 2 and r.json()["new_count"] == 2
+    assert fronts(r) == ["due", "n0", "n1"] and r.json()["new_count"] == 2
     assert client.post(f"/api/cards/{ids[0]}/review", json={"rating": 4}).status_code == 201
     r = queue(client)
     assert r.json()["new_done_today"] == 1
     assert r.json()["new_count"] == 1
-    assert fronts(r) == ["n1"]
+    assert fronts(r) == ["due", "n1"]
+    client.post(f"/api/cards/{ids[1]}/review", json={"rating": 4})
+    r = queue(client)  # cap used up: only the due card is left
+    assert fronts(r) == ["due"] and r.json()["new_count"] == 0
     client.patch("/api/settings/study", json={"new_cards_per_day": 0})
-    assert queue(client).json()["cards"] == []
-    assert queue(client).json()["new_count"] == 0
+    r = queue(client)
+    assert fronts(r) == ["due"] and r.json()["new_count"] == 0
 
 
 def test_relearned_card_is_not_a_new_card_today(client, factory, clock):
@@ -176,6 +180,9 @@ def test_review_validation(client, factory, clock):
     draft = add(factory, client, did, status="draft")
     r = client.post(f"/api/cards/{draft}/review", json={"rating": 3})
     assert r.status_code == 409 and r.json()["error"]["code"] == "card_not_approved"
+    rejected = add(factory, client, did, status="rejected")
+    r = client.post(f"/api/cards/{rejected}/review", json={"rating": 3})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "card_not_approved"
     assert client.post("/api/cards/9999/review", json={"rating": 3}).status_code == 404
 
 
@@ -228,7 +235,8 @@ def test_undo_restores_everything(client, factory, clock):
         assert card.due_at == before_due and card.last_reviewed_at == last
         assert card.front == "edited"
         assert db.get(Review, rid) is None
-    assert client.delete(f"/api/reviews/{rid}").status_code == 404
+    again = client.delete(f"/api/reviews/{rid}")
+    assert again.status_code == 409 and again.json()["error"]["code"] == "nothing_to_undo"
 
 
 def test_undo_of_first_review_clears_state(client, factory, clock):
@@ -281,3 +289,13 @@ def test_settings(client):
     for n in (201, -1):
         assert client.patch("/api/settings/study",
                             json={"new_cards_per_day": n}).status_code == 422
+
+
+def test_chained_undo(client, factory, clock):
+    did = setup_deck(client)
+    a, b = add(factory, client, did, "a"), add(factory, client, did, "b")
+    first = client.post(f"/api/cards/{a}/review", json={"rating": 4}).json()["review_id"]
+    clock["now"] = NOW + timedelta(minutes=1)
+    second = client.post(f"/api/cards/{b}/review", json={"rating": 4}).json()["review_id"]
+    assert client.delete(f"/api/reviews/{second}").status_code == 200
+    assert client.delete(f"/api/reviews/{first}").status_code == 200
