@@ -43,14 +43,14 @@ export function SlideList({ lectureId, slides }: { lectureId: number; slides: Sl
             <SlideBlocks blocks={slide.blocks} />
             {slide.vision_text !== null ? (
               <section className="mt-3 border-t border-line pt-2">
-                <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Read by Claude</h4>
+                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Read by Claude</h3>
                 {slide.vision_text ? (
                   <p className="whitespace-pre-wrap break-words font-serif text-base">{slide.vision_text}</p>
                 ) : null}
                 {slide.vision_description ? (
                   <>
                     <p className="mt-2 text-xs font-medium text-ink-muted">What the slide shows</p>
-                    <p className="text-sm text-ink-muted">{slide.vision_description}</p>
+                    <p className="whitespace-pre-wrap break-words text-sm text-ink-muted">{slide.vision_description}</p>
                   </>
                 ) : null}
               </section>

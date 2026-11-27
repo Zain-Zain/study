@@ -274,3 +274,12 @@ def test_usage_write_failure_is_ai_unavailable(keyed, factory, db, user, caplog,
     assert caplog.records.index(infos[0]) < caplog.records.index(
         next(r for r in caplog.records if r.levelno == logging.ERROR)
     )
+
+
+def test_prompt_asks_for_real_line_breaks():
+    from app.ai.prompts import PROMPT_VERSION
+
+    assert PROMPT_VERSION == "slide-vision-v2"
+    assert "real newline characters" in SLIDE_VISION_SYSTEM
+    assert "one line of code per line" in SLIDE_VISION_SYSTEM
+    assert "newline" in SlideReading.model_fields["text"].description

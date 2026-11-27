@@ -2,12 +2,17 @@ import base64
 
 from pydantic import BaseModel, Field
 
-PROMPT_VERSION = "slide-vision-v1"
+PROMPT_VERSION = "slide-vision-v2"
 
 
 class SlideReading(BaseModel):
     text: str = Field(
-        description="All readable text on the slide, transcribed exactly and in reading order."
+        description=(
+            "All readable text on the slide, transcribed exactly and in reading order. "
+            "Use real newline characters between lines: one line of code per line, one "
+            "table row per line, each bullet on its own line. Never join separate lines "
+            "into one."
+        )
     )
     description: str = Field(
         description=(
@@ -20,9 +25,10 @@ class SlideReading(BaseModel):
 SLIDE_VISION_SYSTEM = """\
 You read one lecture slide image and return two fields: text and description.
 
-text: transcribe all readable text exactly, in reading order. Keep code verbatim, \
-with its line breaks. Write table rows as lines of the form `a | b | c`. Write \
-formulas as they are written on the slide.
+text: transcribe all readable text exactly, in reading order. Keep code verbatim. \
+Use real newline characters to separate lines: one line of code per line, one table \
+row per line (written as `a | b | c`), and each bullet on its own line. Never join \
+separate lines into one. Write formulas as they are written on the slide.
 
 description: after the text, describe factually what diagrams, plots, tables and \
 screenshots show: axes, labels, trend, and what is connected to what.
