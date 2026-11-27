@@ -47,3 +47,9 @@ def _real_database_untouched():
     before = stamp()
     yield
     assert stamp() == before, f"tests touched the real database at {REAL_DB}"
+
+
+@pytest.fixture
+def db(factory):
+    with factory() as session:
+        yield session

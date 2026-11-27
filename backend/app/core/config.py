@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-haiku-5-5"
     app_monthly_budget_usd: float = 5.0
     user_monthly_budget_usd: float = 0.25
+    ai_max_input_tokens: int = 50_000
+    ai_hourly_call_limit: int = 300
+    ai_request_timeout_s: float = 60.0
     max_upload_bytes: int = 26214400
     max_pdf_pages: int = 150
     jobs_worker_enabled: bool = True
@@ -30,6 +33,8 @@ class Settings(BaseSettings):
             v = v.get_secret_value()
         if isinstance(v, str) and not v.strip():
             return None
+        if isinstance(v, str):
+            return v.strip()
         return v
 
 
