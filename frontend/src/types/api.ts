@@ -140,3 +140,76 @@ export interface CardInput {
   front: string;
   back: string;
 }
+
+export type GenerationKind = "cards" | "quiz" | "summary";
+
+export interface GenerationResult {
+  added?: number;
+  weak?: number;
+  dropped?: { citation: number; cloze: number; duplicate: number; shape: number };
+  skipped_groups?: number;
+  deck_id?: number | null;
+  quiz_id?: number | null;
+  sections?: number;
+}
+
+export interface GenerationJob {
+  status: "queued" | "running" | "done" | "failed" | string;
+  progress: Progress;
+  error: string | null;
+  result: GenerationResult | null;
+}
+
+export interface GenerationEstimate {
+  groups: number;
+  cached_groups: number;
+  estimated_cost_usd: string;
+  worst_case_cost_usd: string;
+  budget: { cap_usd: string; spent_usd: string; remaining_usd: string };
+  job: GenerationJob | null;
+}
+
+export interface SummarySection {
+  heading: string;
+  points: string[];
+  slides: number[];
+}
+
+export interface Summary {
+  sections: SummarySection[];
+  created_at: string;
+}
+
+export interface QuizListItem {
+  id: number;
+  lecture_id: number;
+  lecture_title: string;
+  title: string;
+  question_count: number;
+  last_score: { correct: number; total: number } | null;
+  created_at: string;
+}
+
+export interface QuizQuestion {
+  id: number;
+  position: number;
+  stem: string;
+  options: string[];
+  difficulty: string;
+  source_slides: number[];
+}
+
+export interface Quiz {
+  id: number;
+  lecture_id: number;
+  lecture_title: string;
+  title: string;
+  questions: QuizQuestion[];
+}
+
+export interface AnswerResult {
+  correct: boolean;
+  correct_index: number;
+  explanation: string;
+  source_slides: number[];
+}

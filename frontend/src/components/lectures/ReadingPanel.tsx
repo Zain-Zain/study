@@ -2,7 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { formatUsd } from "../../lib/money";
 import { plural } from "../../lib/plural";
-import { isJobActive, useReading, useStartReading } from "../../services/ai";
+import { AI_NOT_CONFIGURED, isJobActive, useReading, useStartReading } from "../../services/ai";
+import { overBudget } from "../ai/budget";
+import { CostConfirm } from "../ai/CostConfirm";
 import { Button } from "../ui/Button";
 import { ErrorNotice } from "../ui/ErrorNotice";
 
@@ -49,8 +51,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
 
   function confirm() {
     start.mutate();
-    status.current?.focus(); // the Confirm button is about to go away
-    close(false);
+    close(false); // CostConfirm moves focus to the status region
   }
 
   let body;
@@ -79,8 +80,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
   } else if (unread > 0 && !data.configured) {
     body = (
       <p className="text-sm">
-        Reading image slides needs an Anthropic API key. Add ANTHROPIC_API_KEY to backend/.env and restart the
-        backend.
+        {AI_NOT_CONFIGURED}
       </p>
     );
   } else if (unread > 0) {
@@ -96,7 +96,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
 
   const canRead = unread > 0 && data.configured && !active;
   // Starting the job checks the worst case, so that is what must fit in what's left.
-  const tooBig = canRead && Number(data.worst_case_cost_usd) > Number(budget.remaining_usd);
+  const tooBig = canRead && overBudget(data.worst_case_cost_usd, budget.remaining_usd);
 
   return (
     <section aria-label="Slide reading" className="mb-4 rounded-sm border border-line bg-paper-2 px-4 py-3">
@@ -135,25 +135,15 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
         </Button>
       ) : null}
       {canRead && confirming ? (
-        <div
-          className="mt-3 flex flex-wrap items-center justify-between gap-3"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") close(true);
-          }}
-        >
-          <p className="text-sm">
-            Read {unreadLabel} for about {formatUsd(data.estimated_cost_usd)}? You have{" "}
-            {formatUsd(budget.remaining_usd)} of {formatUsd(budget.cap_usd)} left this month.
-          </p>
-          <div className="flex gap-2">
-            <Button variant="primary" disabled={start.isPending || tooBig} onClick={confirm}>
-              Confirm
-            </Button>
-            <Button autoFocus onClick={() => close(true)}>
-              Cancel
-            </Button>
-          </div>
-        </div>
+        <CostConfirm
+          message={`Read ${unreadLabel} for about ${formatUsd(data.estimated_cost_usd)}? You have ${formatUsd(budget.remaining_usd)} of ${formatUsd(budget.cap_usd)} left this month.`}
+          worstCaseUsd={data.worst_case_cost_usd}
+          remainingUsd={budget.remaining_usd}
+          pending={start.isPending}
+          statusRef={status}
+          onConfirm={confirm}
+          onCancel={() => close(true)}
+        />
       ) : null}
     </section>
   );

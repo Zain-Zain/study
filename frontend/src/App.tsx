@@ -7,6 +7,7 @@ import LecturePage from "./pages/LecturePage";
 import LibraryPage from "./pages/LibraryPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import QuizPage from "./pages/QuizPage";
+import QuizTakePage from "./pages/QuizTakePage";
 import SettingsPage from "./pages/SettingsPage";
 import StudyPage from "./pages/StudyPage";
 import SubjectPage from "./pages/SubjectPage";
@@ -23,6 +24,7 @@ export default function App() {
         <Route path="library/decks/:deckId" element={<DeckPage />} />
         <Route path="study" element={<StudyPage />} />
         <Route path="quiz" element={<QuizPage />} />
+        <Route path="quiz/:quizId" element={<QuizTakePage />} />
         <Route path="assistant" element={<AssistantPage />} />
         <Route path="usage" element={<UsagePage />} />
         <Route path="settings" element={<SettingsPage />} />

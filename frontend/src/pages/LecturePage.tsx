@@ -2,6 +2,8 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Breadcrumb } from "../components/layout/Breadcrumb";
+import { GeneratePanel } from "../components/lectures/GeneratePanel";
+import { SummaryView } from "../components/lectures/SummaryView";
 import { ReadingPanel } from "../components/lectures/ReadingPanel";
 import { ReprocessButton } from "../components/lectures/ReprocessButton";
 import { LectureStatus } from "../components/lectures/LectureStatus";
@@ -20,6 +22,7 @@ import {
   useSlides,
   useSubject,
 } from "../services/lectures";
+import { useSummary } from "../services/generation";
 import { plural } from "../lib/plural";
 import type { LectureDetail } from "../types/api";
 
@@ -114,7 +117,19 @@ export default function LecturePage() {
   const ready = lecture.data?.status === "ready";
   const reading = useReading(lectureId, ready);
   const slides = useSlides(lectureId, ready, isJobActive(reading.data));
+  const summary = useSummary(lectureId);
   const statusRegion = useRef<HTMLDivElement>(null);
+  const { hash } = useLocation();
+  const scrolledTo = useRef<string | null>(null);
+
+  // A slide chip elsewhere links here as #slide-N; scroll there once the slides are on the page.
+  useEffect(() => {
+    if (!slides.data || !/^#slide-\d+$/.test(hash) || scrolledTo.current === hash) return;
+    const el = document.getElementById(hash.slice(1));
+    if (!el) return;
+    scrolledTo.current = hash;
+    el.scrollIntoView();
+  }, [slides.data, hash]);
 
   if (lecture.error instanceof ApiError && lecture.error.status === 404) {
     return (
@@ -167,6 +182,13 @@ export default function LecturePage() {
             search until Claude reads them.
           </p>
           <ReadingPanel lectureId={lectureId} />
+          <GeneratePanel
+            lectureId={lectureId}
+            subjectId={data.subject_id}
+            lectureTitle={data.title}
+            hasSummary={Boolean(summary.data)}
+          />
+          <SummaryView lectureId={lectureId} />
           {data.warnings.length > 0 ? (
             <details className="mb-4 rounded-sm border border-line px-3 py-2 text-sm">
               <summary className="cursor-pointer font-medium">Warnings ({data.warnings.length})</summary>

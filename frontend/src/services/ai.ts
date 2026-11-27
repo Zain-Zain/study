@@ -39,3 +39,6 @@ export function useStartReading(lectureId: number) {
     },
   });
 }
+
+export const AI_NOT_CONFIGURED =
+  "Reading image slides needs an Anthropic API key. Add ANTHROPIC_API_KEY to backend/.env and restart the backend.";

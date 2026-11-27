@@ -7,7 +7,7 @@ export function SlideList({ lectureId, slides }: { lectureId: number; slides: Sl
   return (
     <ul className="divide-y divide-line rounded-sm border border-line">
       {slides.map((slide) => (
-        <li key={slide.number} className="flex flex-col gap-3 px-4 py-3 sm:flex-row">
+        <li key={slide.number} id={`slide-${slide.number}`} className="flex scroll-mt-4 flex-col gap-3 px-4 py-3 sm:flex-row">
           {slide.has_image ? (
             <a
               href={image(slide.number, "full")}

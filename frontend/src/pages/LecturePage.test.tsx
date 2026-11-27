@@ -81,13 +81,13 @@ const slides = [
   slide(5, { needs_vision: true }),
 ];
 
-function renderPage() {
+function renderPage(path = "/library/lectures/7") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/library/lectures/7"]}>
+      <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/library/lectures/:lectureId" element={<LecturePage />} />
           <Route path="/library/subjects/:subjectId" element={<p>Subject page</p>} />
@@ -110,6 +110,19 @@ describe("LecturePage", () => {
       if (url === "/api/subjects/1") return json(200, subject);
       if (url === "/api/lectures/7" && !init?.method) return json(200, lecture);
       if (url === "/api/lectures/7/slides") return json(200, slides);
+      if (url === "/api/ai/status")
+        return json(200, { configured: true, model: "m", monthly_cap_usd: "5", spent_usd: "0", remaining_usd: "5" });
+      if (url === "/api/subjects/1/decks") return json(200, []);
+      if (url === "/api/lectures/7/summary") return json(404, { error: { code: "not_found", message: "No summary yet." } });
+      if (url.startsWith("/api/lectures/7/generate/"))
+        return json(200, {
+          groups: 1,
+          cached_groups: 0,
+          estimated_cost_usd: "0.04",
+          worst_case_cost_usd: "0.2",
+          budget: { cap_usd: "5.0", spent_usd: "0", remaining_usd: "5.0" },
+          job: null,
+        });
       if (url === "/api/lectures/7/reading" && !init?.method) return json(200, reading);
       if (url === "/api/lectures/7/reprocess" && init?.method === "POST") {
         lecture = { ...lecture, status: "queued" };
@@ -321,6 +334,30 @@ describe("LecturePage", () => {
     lecture = detail({ status: "failed", error: "Slide 3 could not be read." });
     renderPage();
     expect(await screen.findByRole("button", { name: "Process again" })).toBeInTheDocument();
+  });
+
+  it("scrolls to the slide named in the hash, once the slides have loaded", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderPage("/library/lectures/7#slide-5");
+    await screen.findByAltText("Slide 5");
+    await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+    expect(scroll.mock.contexts[0]).toBe(document.getElementById("slide-5"));
+  });
+
+  it("does not scroll when there is no slide hash", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    renderPage();
+    await screen.findByAltText("Slide 5");
+    expect(document.getElementById("slide-4")).not.toBeNull();
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("shows the generate panel and summary below the reading panel", async () => {
+    renderPage();
+    expect(await screen.findByRole("heading", { name: "Make study material", level: 2 })).toBeInTheDocument();
+    expect(await screen.findByText("No summary yet.")).toBeInTheDocument();
   });
 
   it("unknown lecture shows not-found message", async () => {
