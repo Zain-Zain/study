@@ -158,3 +158,71 @@ def test_migration_0004_tables_roundtrip(tmp_path):
             conn.execute(text("INSERT INTO decks (user_id, subject_id, name, name_key)"
                               " VALUES (1, 1, 'D2', 'd')"))
     engine.dispose()
+
+
+def _alembic_cfg(url):
+    from alembic.config import Config
+
+    from app.db import BACKEND_DIR
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    return cfg
+
+
+def test_migration_0005_reviews_and_new_cards_setting(tmp_path):
+    from alembic import command
+
+    url = f"sqlite:///{tmp_path}/m.db"
+    cfg = _alembic_cfg(url)
+    command.upgrade(cfg, "0004")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO users (id, monthly_budget_usd) VALUES (1, 1.0)"))
+        conn.execute(text("INSERT INTO subjects (user_id, name, name_key) VALUES (1, 'A', 'a')"))
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT new_cards_per_day FROM users")).scalar_one() == 20
+        cols = {r[1] for r in conn.execute(text("PRAGMA table_info(reviews)"))}
+        idx = {
+            r[1]: [c[2] for c in conn.execute(text(f"PRAGMA index_info({r[1]})"))]
+            for r in conn.execute(text("PRAGMA index_list(reviews)"))
+        }
+    assert cols == {
+        "id", "user_id", "card_id", "rating", "response_ms", "reviewed_at",
+        "easiness_before", "easiness_after", "repetitions_before", "repetitions_after",
+        "interval_before", "interval_after", "due_before", "due_after",
+    }
+    assert ["user_id", "reviewed_at"] in idx.values()
+    command.downgrade(cfg, "0004")
+    with engine.connect() as conn:
+        names = {r[0] for r in conn.execute(text("SELECT name FROM sqlite_master"))}
+        ucols = {r[1] for r in conn.execute(text("PRAGMA table_info(users)"))}
+        # downgrade must not cascade-delete rows that reference users
+        assert conn.execute(text("SELECT COUNT(*) FROM subjects")).scalar_one() == 1
+    engine.dispose()
+    assert "reviews" not in names
+    assert "new_cards_per_day" not in ucols
+
+
+def test_deleting_card_deletes_its_reviews(tmp_path):
+    url = f"sqlite:///{tmp_path}/m.db"
+    run_migrations(url)
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        _seed_lecture_tree(conn)
+        conn.execute(text("INSERT INTO decks (id, user_id, subject_id, name, name_key)"
+                          " VALUES (1, 1, 1, 'D', 'd')"))
+        conn.execute(text(
+            "INSERT INTO cards (id, user_id, deck_id, type, front, back, status, origin,"
+            " support) VALUES (1, 1, 1, 'qa', 'q', 'a', 'approved', 'ai', 'supported')"))
+        conn.execute(text(
+            "INSERT INTO reviews (user_id, card_id, rating, reviewed_at, easiness_before,"
+            " easiness_after, repetitions_before, repetitions_after, interval_before,"
+            " interval_after, due_after) VALUES (1, 1, 4, '2026-11-27 09:00:00', 2.5, 2.5,"
+            " 0, 1, 0, 1, '2026-11-28 09:00:00')"))
+        assert conn.execute(text("SELECT COUNT(*) FROM reviews")).scalar_one() == 1
+        conn.execute(text("DELETE FROM cards WHERE id = 1"))
+        assert conn.execute(text("SELECT COUNT(*) FROM reviews")).scalar_one() == 0
+    engine.dispose()

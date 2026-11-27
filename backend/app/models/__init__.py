@@ -5,6 +5,7 @@ from app.models.generation_cache import GenerationCache
 from app.models.job import Job
 from app.models.lecture import Lecture
 from app.models.quiz import Quiz, QuizAttempt, QuizQuestion
+from app.models.review import Review
 from app.models.slide import Slide
 from app.models.subject import Subject
 from app.models.summary import LectureSummary
@@ -21,6 +22,7 @@ __all__ = [
     "Quiz",
     "QuizAttempt",
     "QuizQuestion",
+    "Review",
     "Slide",
     "Subject",
     "User",
