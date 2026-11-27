@@ -1,32 +1,18 @@
-# Lecture Study
+# lecture-study
 
-A website that turns university lecture PDFs into flashcards, cloze cards, quizzes and summaries, with a study assistant grounded in the slides. It uses a single model (Claude Haiku 5.5, `claude-haiku-5-5`) behind hard cost caps. It runs locally first; public deployment comes later.
+side project. upload lecture pdfs, get flashcards / quizzes out of them so i dont have to make them by hand before exams. uses claude haiku for the ai bits (cheapest one) with a monthly cap so it cant eat my credit.
 
-Design and architecture: [docs/superpowers/specs/2026-11-26-lecture-study-design.md](docs/superpowers/specs/2026-11-26-lecture-study-design.md)
+still wip, see todo at the bottom
 
-## Stack
+## stack
 
-- Backend: FastAPI, SQLAlchemy, Alembic, SQLite (Postgres planned for deployment). Python 3.12.
-- Frontend: Vite, React, TypeScript, Tailwind v4, TanStack Query.
-- AI: Anthropic API only, default model `claude-haiku-5-5`.
+- backend: fastapi + sqlalchemy + alembic, sqlite for now. python 3.12
+- frontend: vite + react + ts + tailwind, tanstack query
+- pdf stuff: pdfplumber for text, pypdfium2 for rendering the slides to png
 
-## Repo layout
+## setup
 
-```
-backend/    FastAPI app (app/), Alembic migrations (migrations/), tests (tests/)
-frontend/   Vite + React app (src/)
-docs/       Design doc and plans
-.vscode/    Tasks and debug config
-```
-
-## Prerequisites
-
-- Python 3.12 (`brew install python@3.12`)
-- Node 22 and npm
-
-## First-time setup
-
-From the repo root:
+need python 3.12 (`brew install python@3.12`) and node 22
 
 ```bash
 cd backend
@@ -37,101 +23,50 @@ cd ../frontend
 npm install
 ```
 
-### Anthropic API key
+api key goes in `backend/.env` as `ANTHROPIC_API_KEY=...` (dont commit it, its gitignored). app runs fine without one, the ai stuff just wont work. i keep a small prepaid balance on the console with auto reload off
 
-AI features arrive in Phase 4; the app runs without a key until then. When you need one:
+## running it
 
-1. Open the Anthropic Console, go to API keys, and create a key.
-2. Put it in `backend/.env` as `ANTHROPIC_API_KEY=...`.
-3. In the Console, keep a small prepaid balance and leave auto-reload off. This is the final cost backstop.
-
-The key lives only in `backend/.env`, which is git-ignored. Never commit it, paste it into the frontend, or share it.
-
-## Start and stop
-
-Terminal 1 (backend, http://127.0.0.1:8000):
+two terminals:
 
 ```bash
 cd backend
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
-Terminal 2 (frontend, http://localhost:5173):
-
 ```bash
 cd frontend
 npm run dev
 ```
 
-Open http://localhost:5173. Vite proxies `/api` to the backend. Stop either server with Ctrl+C.
+then open http://localhost:5173 (vite proxies /api to the backend). or in vscode run the `Dev: start all` task
 
-In VS Code: run the task `Dev: start all` (Terminal > Run Task) to start both. Stop with Terminal > Terminate Task. Other tasks: `Backend: dev`, `Frontend: dev`, `Backend: test`, `Frontend: test`. The launch config `Backend: Uvicorn (debug)` runs the backend under the debugger; do not run it while `Backend: dev` is using port 8000.
+migrations run on startup. db is `backend/data/app.db`, uploads go in `backend/data/uploads/`. `rm -rf backend/data` wipes everything
 
-## Environment variables
+## env vars
 
-Set in `backend/.env` (template: `backend/.env.example`). All are optional; defaults are shown.
+all optional, in `backend/.env`
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` | `sqlite:///<repo>/backend/data/app.db` (anchored to `backend/`, whatever the working directory) | Database connection string |
-| `UPLOADS_DIR` | `<repo>/backend/data/uploads` (anchored) | Where uploaded PDFs are stored |
-| `CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | Allowed browser origins (JSON list) |
-| `ANTHROPIC_API_KEY` | unset | Anthropic key; blank counts as unset |
-| `ANTHROPIC_MODEL` | `claude-haiku-5-5` | Model used for all AI calls |
-| `APP_MONTHLY_BUDGET_USD` | `5.0` | Global monthly spend cap |
-| `USER_MONTHLY_BUDGET_USD` | `0.25` | Per-user monthly spend cap |
-| `LOG_LEVEL` | `INFO` | Log level |
+- `ANTHROPIC_API_KEY` - unset by default
+- `ANTHROPIC_MODEL` - `claude-haiku-5-5`
+- `APP_MONTHLY_BUDGET_USD` - 5.0, hard cap per month
+- `USER_MONTHLY_BUDGET_USD` - 0.25 (only matters once theres logins)
+- `DATABASE_URL`, `UPLOADS_DIR` - default to backend/data
+- `CORS_ORIGINS`, `LOG_LEVEL`
 
-`DATABASE_URL` and `UPLOADS_DIR` are commented out in `.env.example` because the defaults already live under `backend/data/` regardless of the working directory. If you override them with relative paths, those resolve against the working directory, so start the backend from `backend/`.
+## uploading lectures
 
-## Database
+open a subject and upload a pdf. max 25mb / 150 pages. uploading the same file again just opens the one you already have (stays in whatever subject it was first in).
 
-SQLite file at `backend/data/app.db`. Migrations run automatically when the backend starts.
+it pulls the text out of every slide (headings, bullets, tables) and renders each slide to a png in the background, theres a progress bar. slides that are mostly screenshots/diagrams get flagged "needs image reading" since theres barely any text to pull out
 
-Create a migration after changing models in `backend/app/models/`:
-
-```bash
-cd backend
-.venv/bin/alembic revision --autogenerate -m "describe the change"
-```
-
-Review the generated file in `backend/migrations/versions/` before starting the app.
-
-Reset all local data (this deletes subjects and uploads):
-
-```bash
-rm -rf backend/data
-```
-
-The database is recreated on next start.
-
-## Uploading lectures
-
-Open a subject and upload a PDF. Limits: PDF files only, at most 25 MB and 150 pages per file. Uploading the same file again, to any subject, opens the existing lecture, which stays in its original subject.
-
-- Files live under `backend/data/uploads/<user id>/<lecture key>/`: the original `source.pdf` and a `slides/` folder with one full-size PNG and one thumbnail per slide.
-- Processing runs in the background after the upload: text extraction and slide rendering. The lecture page shows a progress bar and its status (queued, processing, ready or failed). Jobs interrupted by a restart are picked up again.
-- "Needs image reading" marks slides with little extractable text, mostly screenshots and diagrams. They are listed as warnings on the lecture. Reading them with Claude arrives in Phase 4; until then they only carry the flag.
-- Phase 3 makes no Anthropic API calls.
-
-## Tests and checks
+## tests
 
 ```bash
 cd backend
 .venv/bin/pytest -q
 .venv/bin/ruff check app tests migrations
 ```
-
-### Real-lecture tests
-
-Two real lecture PDFs are used to check extraction and the full upload-to-ready flow. They are private and never committed. Put `LinearRegression_NQ2k25.pdf` and `ClassificationLR.pdf` in `backend/tests/fixtures/private/` (git-ignored), then run:
-
-```bash
-cd backend
-.venv/bin/pytest -m real_pdf -v
-```
-
-The tests skip themselves if the files are missing.
 
 ```bash
 cd frontend
@@ -141,36 +76,17 @@ npm run lint
 npm run build
 ```
 
-## API docs
+some tests run on two of my actual lecture pdfs. those arent in the repo (not mine to share), drop them in `backend/tests/fixtures/private/` and run `.venv/bin/pytest -m real_pdf -v`. they skip if the files arent there
 
-With the backend running: http://127.0.0.1:8000/docs (health check at `/api/health`).
+api docs at http://127.0.0.1:8000/docs when the backend is up
 
-## Cost controls
+## todo
 
-Summary; details in section 10 of the [design doc](docs/superpowers/specs/2026-11-26-lecture-study-design.md):
-
-- Global monthly cap (`APP_MONTHLY_BUDGET_USD`) and per-user cap (`USER_MONTHLY_BUDGET_USD`); AI endpoints return a "budget reached" error when exceeded.
-- Per-hour request limits per endpoint.
-- Generation cache: the same lecture, operation and parameters are never sent to the API twice.
-- Upload and prompt size limits.
-- Prepaid Console balance with auto-reload off; separate keys for dev and production.
-- A usage page shows tokens and estimated cost.
-
-## Status
-
-Built:
-
-- Health endpoint
-- Subjects: create, rename, delete
-- App shell with Library and Settings pages
-- Migrations, tests, and this dev workflow
-- Phase 3: PDF upload and processing (lectures, slide text and images, background jobs, Subject and Lecture pages)
-
-Planned:
-
-- Phase 4: Anthropic integration and usage tracking
-- Phase 5: flashcards, cloze cards and quizzes
-- Phase 6: SM-2 study sessions and dashboard
-- Phase 7: study assistant
-- Phase 8: Anki export and refinement
-- Phase 9: deployment (login, Postgres, hosting)
+- [x] basic app, subjects
+- [x] pdf upload + processing
+- [ ] claude integration, usage tracking, reading the image slides (doing this now)
+- [ ] flashcards, cloze cards, quizzes
+- [ ] spaced repetition (sm-2) + study sessions
+- [ ] assistant that answers questions from the slides
+- [ ] anki export, cleanup
+- [ ] deploy it somewhere w/ logins + postgres
