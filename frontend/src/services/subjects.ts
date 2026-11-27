@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Health, Subject } from "../types/api";
+import type { Subject } from "../types/api";
 import { apiFetch } from "./api";
 
 const SUBJECTS_KEY = ["subjects"] as const;
@@ -34,12 +34,5 @@ export function useDeleteSubject() {
   return useMutation({
     mutationFn: (id: number) => apiFetch<void>(`/subjects/${id}`, { method: "DELETE" }),
     onSuccess: () => client.invalidateQueries({ queryKey: SUBJECTS_KEY }),
-  });
-}
-
-export function useHealth() {
-  return useQuery({
-    queryKey: ["health"],
-    queryFn: ({ signal }) => apiFetch<Health>("/health", { signal }),
   });
 }

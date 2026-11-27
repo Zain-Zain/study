@@ -24,6 +24,7 @@ const detail = (over: Record<string, unknown> = {}) => ({
   status: "ready",
   error: null,
   needs_vision_count: 1,
+  vision_read_count: 0,
   progress: null,
   created_at: "2026-03-04T10:00:00Z",
   updated_at: "2026-03-04T10:00:00Z",
@@ -40,6 +41,20 @@ const slide = (number: number, over: Record<string, unknown> = {}) => ({
   needs_vision: false,
   has_image: true,
   vision_text: null,
+  vision_description: null,
+  vision_error: null,
+  ...over,
+});
+
+const readingState = (over: Record<string, unknown> = {}) => ({
+  configured: true,
+  flagged: 1,
+  read: 0,
+  unread: 1,
+  estimated_cost_usd: "0.0007",
+  worst_case_cost_usd: "0.003",
+  budget: { cap_usd: "5.0", spent_usd: "0", remaining_usd: "5.0" },
+  job: null,
   ...over,
 });
 
@@ -85,14 +100,21 @@ function renderPage() {
 describe("LecturePage", () => {
   const fetchMock = vi.fn();
   let lecture: ReturnType<typeof detail>;
+  let reading: ReturnType<typeof readingState>;
 
   beforeEach(() => {
     lecture = detail();
+    reading = readingState();
     fetchMock.mockReset();
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/subjects/1") return json(200, subject);
       if (url === "/api/lectures/7" && !init?.method) return json(200, lecture);
       if (url === "/api/lectures/7/slides") return json(200, slides);
+      if (url === "/api/lectures/7/reading" && !init?.method) return json(200, reading);
+      if (url === "/api/lectures/7/reprocess" && init?.method === "POST") {
+        lecture = { ...lecture, status: "queued" };
+        return json(202, lecture);
+      }
       if (url === "/api/lectures/7" && init?.method === "PATCH") {
         const { title } = JSON.parse(init.body as string);
         lecture = { ...lecture, title };
@@ -141,7 +163,7 @@ describe("LecturePage", () => {
     expect(await screen.findByRole("heading", { level: 3, name: "Least squares" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Linear Regression" })).toBeInTheDocument();
     expect(screen.getByText("2 slides · 1 needs image reading")).toBeInTheDocument();
-    expect(screen.getByText(/Reading them with Claude arrives in Phase 4/)).toBeInTheDocument();
+    expect(screen.queryByText(/arrives in Phase 4/)).not.toBeInTheDocument();
 
     const top = screen.getByText("Top bullet").closest("li")!;
     expect(within(top).getByText("Nested bullet").closest("ul")).not.toBe(top.closest("ul"));
@@ -231,6 +253,51 @@ describe("LecturePage", () => {
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true),
     );
+  });
+
+  it("shows the reading panel above the slides", async () => {
+    renderPage();
+    expect(
+      await screen.findByText("1 slide is mostly images. Claude can read them for about $0.0007."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Read 1 slide" })).toBeInTheDocument();
+  });
+
+  it("hides the reading panel when nothing is flagged", async () => {
+    reading = readingState({ flagged: 0, unread: 0 });
+    renderPage();
+    await screen.findByRole("heading", { level: 3, name: "Least squares" });
+    expect(screen.queryByRole("region", { name: "Slide reading" })).not.toBeInTheDocument();
+  });
+
+  it("process again asks first, then reprocesses", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Process again" }));
+    expect(
+      screen.getByText("Extract the text and pictures again? Readings by Claude are kept and cost nothing to restore."),
+    ).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    const confirm = screen.getByRole("button", { name: "Confirm" });
+    await user.click(confirm);
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/lectures/7/reprocess" && init?.method === "POST")).toBe(true),
+    );
+    expect(await screen.findByText("Waiting to start")).toBeInTheDocument();
+  });
+
+  it("process again is cancelled with Escape and focus returns", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Process again" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Process again" })).toHaveFocus();
+  });
+
+  it("offers process again on a failed lecture", async () => {
+    lecture = detail({ status: "failed", error: "Slide 3 could not be read." });
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Process again" })).toBeInTheDocument();
   });
 
   it("unknown lecture shows not-found message", async () => {

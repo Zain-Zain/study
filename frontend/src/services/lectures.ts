@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Lecture, LectureDetail, LectureUpload, Slide, Subject } from "../types/api";
 import { apiFetch } from "./api";
 
-const POLL_MS = 1000;
+export const POLL_MS = 1000;
 
 const isActive = (lecture: Pick<Lecture, "status">) =>
   lecture.status === "queued" || lecture.status === "processing";
@@ -31,11 +31,12 @@ export function useLecture(id: number) {
   });
 }
 
-export function useSlides(id: number, enabled: boolean) {
+export function useSlides(id: number, enabled: boolean, poll = false) {
   return useQuery({
     queryKey: ["slides", id],
     queryFn: ({ signal }) => apiFetch<Slide[]>(`/lectures/${id}/slides`, { signal }),
     enabled,
+    refetchInterval: poll ? POLL_MS : false,
   });
 }
 
@@ -71,5 +72,19 @@ export function useDeleteLecture() {
       apiFetch<void>(`/lectures/${id}`, { method: "DELETE" }),
     onSuccess: (_data, { subjectId }) =>
       client.invalidateQueries({ queryKey: ["lectures", subjectId] }),
+  });
+}
+
+export function useReprocess(id: number) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiFetch<Lecture>(`/lectures/${id}/reprocess`, { method: "POST" }),
+    onSuccess: (lecture) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ["lecture", id] }),
+        client.invalidateQueries({ queryKey: ["slides", id] }),
+        client.invalidateQueries({ queryKey: ["reading", id] }),
+        client.invalidateQueries({ queryKey: ["lectures", lecture.subject_id] }),
+      ]),
   });
 }

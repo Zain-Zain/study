@@ -2,6 +2,8 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { Breadcrumb } from "../components/layout/Breadcrumb";
+import { ReadingPanel } from "../components/lectures/ReadingPanel";
+import { ReprocessButton } from "../components/lectures/ReprocessButton";
 import { LectureStatus } from "../components/lectures/LectureStatus";
 import { SlideList } from "../components/lectures/SlideList";
 import { Button } from "../components/ui/Button";
@@ -10,6 +12,7 @@ import { fieldMessage } from "../components/ui/fieldMessage";
 import { NameForm } from "../components/ui/NameForm";
 import { Spinner } from "../components/ui/Spinner";
 import { ApiError } from "../services/api";
+import { isJobActive, useReading } from "../services/ai";
 import {
   useDeleteLecture,
   useLecture,
@@ -108,7 +111,9 @@ export default function LecturePage() {
   const notice = (useLocation().state as { notice?: string } | null)?.notice;
   const lecture = useLecture(lectureId);
   const subject = useSubject(lecture.data?.subject_id);
-  const slides = useSlides(lectureId, lecture.data?.status === "ready");
+  const ready = lecture.data?.status === "ready";
+  const reading = useReading(lectureId, ready);
+  const slides = useSlides(lectureId, ready, isJobActive(reading.data));
 
   if (lecture.error instanceof ApiError && lecture.error.status === 404) {
     return (
@@ -143,6 +148,11 @@ export default function LecturePage() {
         <div className="mt-2">
           <LectureStatus lecture={data} />
         </div>
+        {data.status === "ready" || data.status === "failed" ? (
+          <div className="mt-3">
+            <ReprocessButton lectureId={lectureId} />
+          </div>
+        ) : null}
       </div>
 
       {data.status === "ready" ? (
@@ -152,9 +162,10 @@ export default function LecturePage() {
             {data.needs_vision_count === 1 ? "needs" : "need"} image reading
           </p>
           <p className="mt-1 mb-4 max-w-prose text-sm text-ink-muted">
-            Slides that need image reading are mostly screenshots or diagrams. Reading them with Claude arrives in
-            Phase 4; until then their text is missing from cards and search.
+            Slides that need image reading are mostly screenshots or diagrams, so their text is missing from cards and
+            search until Claude reads them.
           </p>
+          <ReadingPanel lectureId={lectureId} />
           {data.warnings.length > 0 ? (
             <details className="mb-4 rounded-sm border border-line px-3 py-2 text-sm">
               <summary className="cursor-pointer font-medium">Warnings ({data.warnings.length})</summary>

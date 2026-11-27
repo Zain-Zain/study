@@ -1,10 +1,14 @@
 import { ErrorNotice } from "../components/ui/ErrorNotice";
 import { Spinner } from "../components/ui/Spinner";
-import { useHealth } from "../services/subjects";
+import { Link } from "react-router";
+import { formatUsd } from "../lib/money";
+import { useAiStatus } from "../services/ai";
+import { useHealth } from "../services/health";
 import { PageHeader } from "./PageHeader";
 
 export default function SettingsPage() {
   const health = useHealth();
+  const status = useAiStatus();
   return (
     <>
       <PageHeader title="Settings" />
@@ -29,6 +33,25 @@ export default function SettingsPage() {
           <div className="flex justify-between gap-4 px-4 py-2.5">
             <dt className="text-ink-muted">Model</dt>
             <dd className="font-mono text-xs leading-5">{health.data.ai.model}</dd>
+          </div>
+          <div className="flex justify-between gap-4 px-4 py-2.5">
+            <dt className="text-ink-muted">Monthly budget</dt>
+            <dd className="text-right">
+              {status.data ? (
+                <>
+                  <span>
+                    {formatUsd(status.data.spent_usd)} of {formatUsd(status.data.monthly_cap_usd)} used
+                  </span>{" "}
+                  <Link to="/usage" className="text-accent underline">
+                    View usage
+                  </Link>
+                </>
+              ) : status.isError ? (
+                "Couldn't load the budget."
+              ) : (
+                "Loading…"
+              )}
+            </dd>
           </div>
         </dl>
       ) : null}
