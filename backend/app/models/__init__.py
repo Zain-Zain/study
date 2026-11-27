@@ -8,6 +8,7 @@ from app.models.job import Job
 from app.models.lecture import Lecture
 from app.models.quiz import Quiz, QuizAttempt, QuizQuestion
 from app.models.review import Review
+from app.models.session import LoginSession
 from app.models.slide import Slide
 from app.models.subject import Subject
 from app.models.summary import LectureSummary
@@ -23,6 +24,7 @@ __all__ = [
     "Job",
     "Lecture",
     "LectureSummary",
+    "LoginSession",
     "Message",
     "Quiz",
     "QuizAttempt",

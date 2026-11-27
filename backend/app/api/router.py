@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.api import (
     assistant,
+    auth,
     dashboard,
     decks,
     generation,
@@ -15,6 +16,7 @@ from app.api import (
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
+api_router.include_router(auth.router)
 api_router.include_router(subjects.router)
 api_router.include_router(lectures.router)
 api_router.include_router(usage.router)

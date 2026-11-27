@@ -171,7 +171,7 @@ def rate_card(
 
 def undo_review(db: Session, user: User, review_id: int, now: datetime) -> int:
     review = db.get(Review, review_id)
-    if review is None:  # already undone, or never existed
+    if review is None:  # already undone, or never existed: indistinguishable without tombstones
         raise AppError(409, "nothing_to_undo", "There's nothing to undo.")
     if review.user_id != user.id:
         raise AppError(404, "not_found", "Review not found.")
