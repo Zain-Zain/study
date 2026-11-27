@@ -51,6 +51,19 @@ def _scope(user: User, subject_id: int | None, lecture_id: int | None):
 def _keyword_ids(db: Session, user, match: str, subject_id, lecture_id) -> list[int]:
     if not match:
         return []
+    if db.get_bind().dialect.name == "postgresql":
+        rows = db.execute(
+            text(
+                "SELECT c.id FROM chunks c, to_tsquery('english', :q) tq"
+                " WHERE c.tsv @@ tq AND c.user_id = :u"
+                " AND (CAST(:lec AS integer) IS NULL OR c.lecture_id = :lec)"
+                " AND (CAST(:sub AS integer) IS NULL OR c.lecture_id IN"
+                " (SELECT id FROM lectures WHERE subject_id = :sub))"
+                " ORDER BY ts_rank(c.tsv, tq) DESC, c.id LIMIT :n"
+            ),
+            {"q": match.replace('"', "").replace(" OR ", " | "), "u": user.id, "lec": lecture_id, "sub": subject_id, "n": CANDIDATES},
+        )
+        return [r[0] for r in rows]
     rows = db.execute(
         text(
             "SELECT c.id FROM chunks_fts JOIN chunks c ON c.id = chunks_fts.rowid"

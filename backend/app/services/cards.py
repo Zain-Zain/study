@@ -1,4 +1,4 @@
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
@@ -56,7 +56,7 @@ def list_cards(db: Session, user: User, deck_id: int, status: str | None) -> lis
         select(Card, Lecture.title)
         .outerjoin(Lecture, Lecture.id == Card.lecture_id)
         .where(Card.user_id == user.id, Card.deck_id == deck.id)
-        .order_by(Card.lecture_id, func.json_extract(Card.source_slides, "$[0]"), Card.id)
+        .order_by(Card.lecture_id, Card.source_slides[0].as_integer(), Card.id)
     )
     if status is not None:
         query = query.where(Card.status == status)

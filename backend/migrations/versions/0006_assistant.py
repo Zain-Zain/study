@@ -37,23 +37,30 @@ def upgrade() -> None:
     op.create_index("ix_chunks_user_id", "chunks", ["user_id"])
     op.create_index("ix_chunks_lecture_id", "chunks", ["lecture_id"])
 
-    op.execute(
-        "CREATE VIRTUAL TABLE chunks_fts USING fts5(text, content='chunks', content_rowid='id')"
-    )
-    op.execute(
-        "CREATE TRIGGER chunks_fts_ai AFTER INSERT ON chunks BEGIN"
-        " INSERT INTO chunks_fts(rowid, text) VALUES (new.id, new.text); END"
-    )
-    op.execute(
-        "CREATE TRIGGER chunks_fts_ad AFTER DELETE ON chunks BEGIN"
-        " INSERT INTO chunks_fts(chunks_fts, rowid, text) VALUES ('delete', old.id, old.text);"
-        " END"
-    )
-    op.execute(
-        "CREATE TRIGGER chunks_fts_au AFTER UPDATE ON chunks BEGIN"
-        " INSERT INTO chunks_fts(chunks_fts, rowid, text) VALUES ('delete', old.id, old.text);"
-        " INSERT INTO chunks_fts(rowid, text) VALUES (new.id, new.text); END"
-    )
+    if op.get_bind().dialect.name == "postgresql":
+        op.execute(
+            "ALTER TABLE chunks ADD COLUMN tsv tsvector"
+            " GENERATED ALWAYS AS (to_tsvector('english', text)) STORED"
+        )
+        op.execute("CREATE INDEX ix_chunks_tsv ON chunks USING gin (tsv)")
+    else:
+        op.execute(
+            "CREATE VIRTUAL TABLE chunks_fts USING fts5(text, content='chunks', content_rowid='id')"
+        )
+        op.execute(
+            "CREATE TRIGGER chunks_fts_ai AFTER INSERT ON chunks BEGIN"
+            " INSERT INTO chunks_fts(rowid, text) VALUES (new.id, new.text); END"
+        )
+        op.execute(
+            "CREATE TRIGGER chunks_fts_ad AFTER DELETE ON chunks BEGIN"
+            " INSERT INTO chunks_fts(chunks_fts, rowid, text) VALUES ('delete', old.id, old.text);"
+            " END"
+        )
+        op.execute(
+            "CREATE TRIGGER chunks_fts_au AFTER UPDATE ON chunks BEGIN"
+            " INSERT INTO chunks_fts(chunks_fts, rowid, text) VALUES ('delete', old.id, old.text);"
+            " INSERT INTO chunks_fts(rowid, text) VALUES (new.id, new.text); END"
+        )
 
     op.create_table(
         "conversations",
@@ -64,7 +71,7 @@ def upgrade() -> None:
         sa.Column("lecture_id", sa.Integer(), nullable=True),
         sa.Column(
             "created_at", sa.DateTime(timezone=True),
-            server_default=sa.text("(CURRENT_TIMESTAMP)"), nullable=False,
+            server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False,
         ),
         sa.PrimaryKeyConstraint("id", name="pk_conversations"),
         _fk("conversations", "user_id", "users", "CASCADE"),
@@ -82,7 +89,7 @@ def upgrade() -> None:
         sa.Column("citations", sa.JSON(), server_default="[]", nullable=False),
         sa.Column(
             "created_at", sa.DateTime(timezone=True),
-            server_default=sa.text("(CURRENT_TIMESTAMP)"), nullable=False,
+            server_default=sa.text("CURRENT_TIMESTAMP"), nullable=False,
         ),
         sa.PrimaryKeyConstraint("id", name="pk_messages"),
         _fk("messages", "conversation_id", "conversations", "CASCADE"),
@@ -93,8 +100,9 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("messages")
     op.drop_table("conversations")
-    op.execute("DROP TRIGGER chunks_fts_au")
-    op.execute("DROP TRIGGER chunks_fts_ad")
-    op.execute("DROP TRIGGER chunks_fts_ai")
-    op.execute("DROP TABLE chunks_fts")
+    if op.get_bind().dialect.name != "postgresql":
+        op.execute("DROP TRIGGER chunks_fts_au")
+        op.execute("DROP TRIGGER chunks_fts_ad")
+        op.execute("DROP TRIGGER chunks_fts_ai")
+        op.execute("DROP TABLE chunks_fts")
     op.drop_table("chunks")

@@ -90,7 +90,7 @@ def get_usage(
         )
     ]
 
-    day = func.date(AiUsage.created_at)
+    day = func.to_char(func.timezone("UTC", AiUsage.created_at), "YYYY-MM-DD") if db.get_bind().dialect.name == "postgresql" else func.date(AiUsage.created_at)
     by_day = [
         UsageByDay(date=r[0], calls=r[1], cost_usd=_dec(r[2]))
         for r in db.execute(

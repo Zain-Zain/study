@@ -3,18 +3,28 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
 from app.core.config import Settings
 from app.db import make_engine, run_migrations
 from app.main import create_app
 
+PG_URL = os.environ.get("TEST_DATABASE_URL")
+on_postgres = pytest.mark.skipif(not PG_URL, reason="needs TEST_DATABASE_URL (Postgres)")
+
 
 @pytest.fixture
 def settings(tmp_path):
+    if PG_URL:
+        engine = make_engine(PG_URL)
+        with engine.begin() as conn:
+            conn.execute(text("DROP SCHEMA public CASCADE"))
+            conn.execute(text("CREATE SCHEMA public"))
+        engine.dispose()
     return Settings(
         _env_file=None,
-        database_url=f"sqlite:///{tmp_path}/app.db",
+        database_url=PG_URL or f"sqlite:///{tmp_path}/app.db",
         uploads_dir=tmp_path / "uploads",
         anthropic_api_key=None,
         jobs_worker_enabled=False,

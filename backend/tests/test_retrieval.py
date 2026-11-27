@@ -5,6 +5,7 @@ from app.models import Chunk, Lecture, Slide, Subject, User
 from app.retrieval.embed import embed, set_embedder
 from app.retrieval.index import MAX_CHARS, chunk_text, ensure_indexed, reindex_lecture
 from app.retrieval.search import fts_query, rrf, search
+from tests.conftest import on_postgres
 
 
 def make_user(db, email):
@@ -55,7 +56,8 @@ def test_reindex_replaces_old_chunks(db, user):
     assert reindex_lecture(db, lecture.id) == 2
     texts = set(db.scalars(select(Chunk.text)))
     assert texts == {"alpha beta", "omega"}
-    assert db.execute(text("SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH 'gamma'")).scalar() == 0
+    if db.get_bind().dialect.name == "sqlite":
+        assert db.execute(text("SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH 'gamma'")).scalar() == 0
 
 
 def test_bm25_finds_exact_term(db, user):
@@ -100,7 +102,8 @@ def test_deleting_lecture_removes_chunks_and_fts(db, user):
     db.delete(lecture)
     db.commit()
     assert db.scalar(select(func.count()).select_from(Chunk)) == 0
-    assert db.execute(text("SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH 'zebra'")).scalar() == 0
+    if db.get_bind().dialect.name == "sqlite":
+        assert db.execute(text("SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH 'zebra'")).scalar() == 0
 
 
 def test_embedder_failure_falls_back_to_bm25(db, user):
@@ -145,3 +148,14 @@ def test_ensure_indexed_does_not_retry_an_empty_lecture(db, user):
     finally:
         index.reindex_lecture = real
     assert calls == [lecture.id]
+
+
+@on_postgres
+def test_postgres_keyword_search_finds_exact_term_and_survives_operators(db, user):
+    lecture = make_lecture(db, user, ["mitochondria make energy", "the golgi packages proteins"])
+    reindex_lecture(db, lecture.id)
+    from app.retrieval.search import _keyword_ids
+
+    ids = _keyword_ids(db, user, fts_query("golgi"), None, None)
+    assert [db.get(Chunk, i).slide_number for i in ids] == [2]
+    assert search(db, user, '"a" OR NOT(')  # must not raise

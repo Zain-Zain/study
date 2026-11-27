@@ -45,13 +45,16 @@ def _has_pending_writes(db: Session) -> bool:
         return True
     if not db.in_transaction():
         return False  # no connection bound yet: don't open one just to look
-    raw = db.connection().connection.dbapi_connection
+    conn = db.connection()
+    if conn.dialect.name == "postgresql":  # reads open a transaction too; ask whether it wrote
+        return bool(conn.exec_driver_sql("SELECT pg_current_xact_id_if_assigned() IS NOT NULL").scalar())
+    raw = conn.connection.dbapi_connection
     return bool(getattr(raw, "in_transaction", False))
 
 
 def _is_fk_error(exc: IntegrityError) -> bool:
     orig = exc.orig
-    return "FOREIGN KEY" in str(orig) or getattr(orig, "pgcode", None) == "23503"
+    return "FOREIGN KEY" in str(orig) or getattr(orig, "sqlstate", None) == "23503"
 
 
 class AnthropicService:
