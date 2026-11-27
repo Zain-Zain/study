@@ -109,7 +109,7 @@ export default function DashboardPage() {
 
           <section className="mb-6">
             <h2 className={h2}>Decks</h2>
-            <div className="overflow-x-auto rounded-sm border border-line">
+            <div className="relative overflow-x-auto rounded-sm border border-line">
               <table className="w-full text-sm">
                 <thead className="border-b border-line">
                   <tr>

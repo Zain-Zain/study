@@ -91,7 +91,7 @@ function Totals({ usage }: { usage: Usage }) {
 function Tables({ usage }: { usage: Usage }) {
   return (
     <>
-      <div className="mb-6 overflow-x-auto rounded-sm border border-line">
+      <div className="relative mb-6 overflow-x-auto rounded-sm border border-line">
         <table className="w-full text-sm">
           <caption className="px-4 py-2 text-left text-sm font-semibold">By operation</caption>
           <thead className="border-y border-line bg-paper-2">
@@ -118,7 +118,7 @@ function Tables({ usage }: { usage: Usage }) {
           </tbody>
         </table>
       </div>
-      <div className="overflow-x-auto rounded-sm border border-line">
+      <div className="relative overflow-x-auto rounded-sm border border-line">
         <table className="w-full text-sm">
           <caption className="px-4 py-2 text-left text-sm font-semibold">By day</caption>
           <thead className="border-y border-line bg-paper-2">
