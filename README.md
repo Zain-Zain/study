@@ -84,6 +84,10 @@ approved cards go into study. the study page lets you pick a deck (or all of the
 
 the dashboard shows whats due, a streak, the last 2 weeks of reviews and the decks/quizzes. the deck page shows when each approved card is due
 
+## asking questions
+
+the assistant page is a chat about your lectures. start a new chat and pick what it searches: all your lectures, one subject or a single lecture. it answers from your slides and puts a little S3 style link after each claim that jumps to that slide. if the lectures dont cover something it says so, and anything it adds from its own knowledge is marked as general knowledge. a question costs about a hundredth of a cent
+
 ## usage and costs
 
 the usage page shows what ive spent this month and per day. theres a monthly cap (`APP_MONTHLY_BUDGET_USD`, 5 by default). if a read would go over it, it gets blocked before the call, not after. the check uses a worst-case estimate, so a read can get blocked a bit before you actually hit the cap.
@@ -119,6 +123,6 @@ api docs at http://127.0.0.1:8000/docs when the backend is up
 - [x] claude integration, usage tracking, reading the image slides
 - [x] flashcards, cloze cards, quizzes
 - [x] spaced repetition (sm-2) + study sessions
-- [ ] assistant that answers questions from the slides
+- [x] assistant that answers questions from the slides
 - [ ] anki export, cleanup
 - [ ] deploy it somewhere w/ logins + postgres
