@@ -14,10 +14,12 @@ depends_on = None
 
 
 def upgrade() -> None:
-    with op.batch_alter_table("users") as batch:
-        batch.add_column(
-            sa.Column("new_cards_per_day", sa.Integer(), nullable=False, server_default="20")
-        )
+    # Native ADD COLUMN: a batch rebuild of users would drop and recreate the table,
+    # and with the FK pragma on that cascade-deletes everything that references users.
+    op.add_column(
+        "users",
+        sa.Column("new_cards_per_day", sa.Integer(), nullable=False, server_default="20"),
+    )
 
     def fk(col, target):
         return sa.ForeignKeyConstraint(
@@ -51,6 +53,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("reviews")
-    # Native DROP COLUMN: a batch rebuild would DROP the users table, and with the
-    # FK pragma on that cascades into every table that references users.
+    # Native DROP COLUMN needs SQLite 3.35 or later; a batch rebuild would cascade
+    # through the FK pragma instead.
     op.execute("ALTER TABLE users DROP COLUMN new_cards_per_day")
