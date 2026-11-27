@@ -43,6 +43,8 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
   const summary = useRef<HTMLDivElement>(null);
   const shownAt = useRef(0);
   const busy = useRef(false);
+  // The index being rated: busy clears before the re-render, so this blocks a second POST for the same card.
+  const rated = useRef(-1);
 
   const cards = queue.cards;
   const card = cards[index];
@@ -58,12 +60,17 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
   }, [done, cards.length]);
 
   function reveal() {
-    if (card && !revealed) setRevealed(true);
+    if (!card || revealed) return;
+    setRevealed(true);
+    setNotice("Answer shown.");
+    // The button unmounts; keep focus on the card.
+    front.current?.focus();
   }
 
   function rate(rating: number) {
-    if (!card || !revealed || busy.current) return;
+    if (!card || !revealed || busy.current || rated.current === index) return;
     busy.current = true;
+    rated.current = index;
     setError(null);
     setNotice("");
     review.mutate(
@@ -77,6 +84,7 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
         },
         onError: (err) => {
           setError(err);
+          rated.current = -1;
           // A card that is gone or not approved can't be rated; skip it.
           if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
             setRevealed(false);
@@ -99,11 +107,15 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
       onSuccess: () => {
         setCounts((c) => c.map((n, i) => (i === target.rating ? n - 1 : n)));
         setLast(null);
+        rated.current = -1;
         setRevealed(false);
         setIndex(target.index);
         setNotice("Undone.");
       },
-      onError: setError,
+      onError: (err) => {
+        setError(err);
+        if (err instanceof ApiError && (err.status === 404 || err.status === 409)) setLast(null);
+      },
       onSettled: () => {
         busy.current = false;
       },

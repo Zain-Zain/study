@@ -45,7 +45,7 @@ export default function StudyPage() {
             <option value="all">{label("All decks", data)}</option>
             {data.decks.map((d) => (
               <option key={d.id} value={d.id}>
-                {label(d.name, d)}
+                {label(`${d.name} · ${d.subject_name}`, d)}
               </option>
             ))}
           </select>

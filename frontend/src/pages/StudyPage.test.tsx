@@ -90,7 +90,7 @@ describe("StudyPage", () => {
   it("lists decks with counts from the dashboard and preselects ?deck", async () => {
     renderPage("/study?deck=4");
     expect(await screen.findByRole("option", { name: "All decks (5 due, 9 new)" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Deck three (2 due, 4 new)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Deck three · S (2 due, 4 new)" })).toBeInTheDocument();
     expect(screen.getByRole("combobox")).toHaveValue("4");
     await userEvent.click(screen.getByRole("button", { name: "Start studying" }));
     await screen.findByText("Card 1 of 2");
@@ -189,5 +189,35 @@ describe("StudyPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Start studying" }));
     expect(await screen.findByText("Nothing to study right now.")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/new-card limit/)).not.toBeInTheDocument());
+  });
+
+  it("keeps focus on the card and announces when Show answer is clicked", async () => {
+    renderPage();
+    await start();
+    await userEvent.click(screen.getByRole("button", { name: "Show answer" }));
+    expect(screen.getByText("Front 1")).toHaveFocus();
+    expect(screen.getByText("Answer shown.")).toBeInTheDocument();
+  });
+
+  it("hides Undo and shows the message when undo is refused", async () => {
+    renderPage();
+    await start();
+    await userEvent.keyboard(" 4");
+    await screen.findByText("Card 2 of 2");
+    fetchMock.mockImplementationOnce(async () => json(409, { error: { code: "nothing_to_undo", message: "There's nothing to undo." } }));
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("There's nothing to undo.");
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  });
+
+  it("ends the session with the alert when the last card is gone", async () => {
+    renderPage();
+    await start();
+    await userEvent.keyboard(" 4");
+    await screen.findByText("Card 2 of 2");
+    reviewResponse = () => json(404, { error: { code: "not_found", message: "Card not found." } });
+    await userEvent.keyboard(" 4");
+    expect(await screen.findByText("Session done. 1 card reviewed.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Card not found.");
   });
 });
