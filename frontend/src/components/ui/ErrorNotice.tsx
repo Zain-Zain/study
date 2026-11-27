@@ -1,7 +1,7 @@
 import { ApiError } from "../../services/api";
 
 export function ErrorNotice({ error }: { error: unknown }) {
-  const isNetwork = error instanceof ApiError && error.code === "network_error";
+  const isNetwork = error instanceof ApiError && error.code === "network_error" && import.meta.env.DEV;
   const message = error instanceof Error ? error.message : "Something went wrong.";
   return (
     <div role="alert" className="rounded-sm border border-danger/40 bg-paper-2 px-4 py-3 text-sm">

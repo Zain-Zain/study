@@ -41,6 +41,16 @@ export async function toApiError(response: Response): Promise<ApiError> {
   );
 }
 
+let onUnauthorized: () => void = () => {};
+/** App registers what a mid-session 401 does (clear cache, go to /login). */
+export function setUnauthorizedHandler(fn: () => void) {
+  onUnauthorized = fn;
+}
+// Login, signup and me answer 401 as part of normal flow.
+function unauthorized(path: string, response: Response) {
+  if (response.status === 401 && !path.startsWith("/auth/")) onUnauthorized();
+}
+
 export interface StreamEvent {
   event: string;
   data: unknown;
@@ -60,6 +70,7 @@ export async function* apiStream(path: string, body: unknown, signal?: AbortSign
     if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
     throw networkError(error);
   }
+  unauthorized(path, response);
   if (!response.ok) throw await toApiError(response);
   if (!response.body) throw networkError();
 
@@ -117,6 +128,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     throw networkError(error);
   }
 
+  unauthorized(path, response);
   if (response.status === 204) return undefined as T;
   if (!response.ok) throw await toApiError(response);
 

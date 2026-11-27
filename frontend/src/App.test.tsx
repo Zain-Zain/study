@@ -1,0 +1,101 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App";
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+}
+const unauth = () => json(401, { error: { code: "not_authenticated", message: "Please log in." } });
+const me = { id: 1, email: "a@b.co", auth_mode: "password" };
+
+let loggedIn: boolean;
+let dashboard401: boolean;
+let signupError: string | null;
+
+function renderApp(path: string) {
+  return render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  loggedIn = false;
+  dashboard401 = false;
+  signupError = null;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url === "/api/auth/me") return loggedIn ? json(200, me) : unauth();
+      if (url === "/api/auth/login") {
+        loggedIn = true;
+        return json(200, { id: 1, email: "a@b.co" });
+      }
+      if (url === "/api/auth/signup")
+        return json(403, { error: { code: signupError, message: "raw" } });
+      if (url === "/api/auth/logout") {
+        loggedIn = false;
+        return new Response(null, { status: 204 });
+      }
+      if (url === "/api/subjects" && dashboard401) return unauth();
+      return json(200, []);
+    }),
+  );
+});
+afterEach(() => vi.unstubAllGlobals());
+
+async function logIn(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(await screen.findByLabelText("Email"), "a@b.co");
+  await user.type(screen.getByLabelText("Password"), "password123");
+  await user.click(screen.getByRole("button", { name: "Log in" }));
+}
+
+describe("auth", () => {
+  it("sends a logged-out visitor to login and back to next on success", async () => {
+    const user = userEvent.setup();
+    renderApp("/library");
+    await logIn(user);
+    expect(await screen.findByRole("heading", { name: "Library" })).toBeInTheDocument();
+    expect(screen.getByText("a@b.co")).toBeInTheDocument();
+  });
+
+  it("ignores an off-site next", async () => {
+    const user = userEvent.setup();
+    renderApp("/login?next=//evil.example");
+    await logIn(user);
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+  });
+
+  it("shows the invite code message on signup", async () => {
+    signupError = "bad_signup_code";
+    const user = userEvent.setup();
+    renderApp("/signup");
+    await user.type(await screen.findByLabelText("Email"), "a@b.co");
+    await user.type(screen.getByLabelText("Password"), "password123");
+    await user.type(screen.getByLabelText("Invite code"), "nope");
+    await user.click(screen.getByRole("button", { name: "Sign up" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That invite code isn't right.");
+  });
+
+  it("signs out", async () => {
+    loggedIn = true;
+    const user = userEvent.setup();
+    renderApp("/library");
+    await user.click(await screen.findByRole("button", { name: "Sign out" }));
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+  });
+
+  it("goes to login when a request gets 401 mid-session", async () => {
+    loggedIn = true;
+    dashboard401 = true;
+    renderApp("/library");
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument());
+  });
+});
