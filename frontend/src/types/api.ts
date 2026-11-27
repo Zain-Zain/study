@@ -272,3 +272,30 @@ export interface Dashboard {
 export interface StudySettings {
   new_cards_per_day: number;
 }
+
+export interface Citation {
+  n: number;
+  lecture_id: number;
+  lecture_title: string;
+  slide: number;
+}
+
+export interface Conversation {
+  id: number;
+  title: string;
+  subject_id: number | null;
+  lecture_id: number | null;
+  created_at: string;
+}
+
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant";
+  content: string;
+  citations: Citation[];
+  created_at: string;
+}
+
+export interface ConversationDetail extends Conversation {
+  messages: ChatMessage[];
+}

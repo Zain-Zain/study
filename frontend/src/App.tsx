@@ -25,7 +25,7 @@ export default function App() {
         <Route path="study" element={<StudyPage />} />
         <Route path="quiz" element={<QuizPage />} />
         <Route path="quiz/:quizId" element={<QuizTakePage />} />
-        <Route path="assistant" element={<AssistantPage />} />
+        <Route path="assistant/:conversationId?" element={<AssistantPage />} />
         <Route path="usage" element={<UsagePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<NotFoundPage />} />

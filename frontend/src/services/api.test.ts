@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiFetch, ApiError } from "./api";
+import { apiFetch, apiStream, ApiError } from "./api";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -64,5 +64,34 @@ describe("apiFetch", () => {
     const spy = vi.spyOn(globalThis, "fetch").mockResolvedValue(json(200, {}));
     await apiFetch("/x", { headers: { Accept: "text/event-stream" } });
     expect((spy.mock.calls[0][1]!.headers as Headers).get("Accept")).toBe("text/event-stream");
+  });
+});
+
+describe("apiStream", () => {
+  const sse = (chunks: string[], status = 200) =>
+    new Response(
+      new ReadableStream({
+        start(c) {
+          for (const x of chunks) c.enqueue(new TextEncoder().encode(x));
+          c.close();
+        },
+      }),
+      { status, headers: { "Content-Type": "text/event-stream" } },
+    );
+
+  it("yields events even when split across chunks", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      sse(['event: delta\ndata: {"te', 'xt":"hi"}\n\nevent: done\ndata: {"a":1}\n\n']),
+    );
+    const out = [];
+    for await (const e of apiStream("/x", {})) out.push(e);
+    expect(out).toEqual([
+      { event: "delta", data: { text: "hi" } },
+      { event: "done", data: { a: 1 } },
+    ]);
+  });
+  it("throws the JSON error before the stream starts", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(json(402, { error: { code: "budget_reached", message: "No budget." } }));
+    await expect(apiStream("/x", {}).next()).rejects.toMatchObject({ status: 402, code: "budget_reached" });
   });
 });

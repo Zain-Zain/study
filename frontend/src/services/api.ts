@@ -27,6 +27,79 @@ async function readJson(response: Response): Promise<{ ok: boolean; value?: unkn
   }
 }
 
+export async function toApiError(response: Response): Promise<ApiError> {
+  const { value } = await readJson(response);
+  const error = (value as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | undefined)?.error;
+  if (error && typeof error.code === "string") {
+    return new ApiError(response.status, error.code, error.message ?? response.statusText, error.fields);
+  }
+  if (PROXY_DOWN_STATUSES.has(response.status)) return networkError();
+  return new ApiError(
+    response.status,
+    `http_${response.status}`,
+    response.statusText || `Request failed (${response.status}).`,
+  );
+}
+
+export interface StreamEvent {
+  event: string;
+  data: unknown;
+}
+
+/** POSTs JSON and yields server-sent events as they arrive. */
+export async function* apiStream(path: string, body: unknown, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method: "POST",
+      headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
+    throw networkError(error);
+  }
+  if (!response.ok) throw await toApiError(response);
+  if (!response.body) throw networkError();
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const parse = (block: string): StreamEvent | null => {
+    let event = "message";
+    const data: string[] = [];
+    for (const line of block.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+    }
+    if (data.length === 0) return null;
+    try {
+      return { event, data: JSON.parse(data.join("\n")) };
+    } catch {
+      return null;
+    }
+  };
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      buffer += decoder.decode(value, { stream: !done }).replace(/\r\n/g, "\n");
+      let end: number;
+      while ((end = buffer.indexOf("\n\n")) !== -1) {
+        const parsed = parse(buffer.slice(0, end));
+        buffer = buffer.slice(end + 2);
+        if (parsed) yield parsed;
+      }
+      if (done) break;
+    }
+  } catch (error) {
+    if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) throw error;
+    throw networkError(error);
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (!headers.has("Accept")) headers.set("Accept", "application/json");
@@ -45,22 +118,10 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   }
 
   if (response.status === 204) return undefined as T;
+  if (!response.ok) throw await toApiError(response);
 
   const parsed = await readJson(response);
   const body = parsed.value;
-
-  if (!response.ok) {
-    const error = (body as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | undefined)?.error;
-    if (error && typeof error.code === "string") {
-      throw new ApiError(response.status, error.code, error.message ?? response.statusText, error.fields);
-    }
-    if (PROXY_DOWN_STATUSES.has(response.status)) throw networkError();
-    throw new ApiError(
-      response.status,
-      `http_${response.status}`,
-      response.statusText || `Request failed (${response.status}).`,
-    );
-  }
 
   if (!parsed.ok) {
     throw new ApiError(
