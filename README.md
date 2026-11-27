@@ -78,6 +78,12 @@ running the same thing again is free, its cached per lecture file + settings, an
 
 cost: cards + quiz + summary for one lecture came to about 1.5-2 cents when i tried it (both test lectures together were around 3.5 cents)
 
+## studying
+
+approved cards go into study. the study page lets you pick a deck (or all of them) and goes through whats due today, then new cards. new cards are capped per day (20 by default, change it in settings). space flips the card, 0-5 rates it (0-2 = forgot, 3 hard, 4 good, 5 easy), u undoes the last rating. each rating button shows when youll see the card next. its plain sm-2, no ai involved
+
+the dashboard shows whats due, a streak, the last 2 weeks of reviews and the decks/quizzes. the deck page shows when each approved card is due
+
 ## usage and costs
 
 the usage page shows what ive spent this month and per day. theres a monthly cap (`APP_MONTHLY_BUDGET_USD`, 5 by default). if a read would go over it, it gets blocked before the call, not after. the check uses a worst-case estimate, so a read can get blocked a bit before you actually hit the cap.
@@ -112,7 +118,7 @@ api docs at http://127.0.0.1:8000/docs when the backend is up
 - [x] pdf upload + processing
 - [x] claude integration, usage tracking, reading the image slides
 - [x] flashcards, cloze cards, quizzes
-- [ ] spaced repetition (sm-2) + study sessions
+- [x] spaced repetition (sm-2) + study sessions
 - [ ] assistant that answers questions from the slides
 - [ ] anki export, cleanup
 - [ ] deploy it somewhere w/ logins + postgres
