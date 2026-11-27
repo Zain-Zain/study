@@ -66,6 +66,18 @@ on a lecture page you click read. it shows a cost estimate first and you confirm
 
 readings are cached per lecture file + slide number, so reading twice or re-uploading the same pdf costs nothing (changing the prompt or model means reading again). "process again" re-extracts the text and brings the readings back for free.
 
+## making cards and quizzes
+
+on a lecture page theres a generate panel with three things: cards, quiz and summary. pick one, it shows an estimate first, you confirm, and it runs in the background. cards and quiz you can set how many (cards can be q&a, cloze or mixed)
+
+cards dont go straight into study, they land as drafts in a deck (pick one from the subject or make a new one). go to the deck page and approve them there. keys: j/k to move down/up, a to approve, r to reject, e to edit. quiz questions get saved as a quiz you can open from the lecture
+
+every card cites the slides it came from. anything marked "weak" means claudes answer wasnt clearly in the cited slides, so check those before approving. stuff with bad citations or broken cloze gets dropped automatically
+
+running the same thing again is free, its cached per lecture file + settings, and it adds nothing new (duplicates get skipped). changing the count or the prompt/model means it actually runs again
+
+cost: <!-- cost -->
+
 ## usage and costs
 
 the usage page shows what ive spent this month and per day. theres a monthly cap (`APP_MONTHLY_BUDGET_USD`, 5 by default). if a read would go over it, it gets blocked before the call, not after. the check uses a worst-case estimate, so a read can get blocked a bit before you actually hit the cap.
@@ -90,6 +102,8 @@ some tests run on two of my actual lecture pdfs. those arent in the repo (not mi
 
 `LECTURE_STUDY_LIVE=1 .venv/bin/pytest -m live` runs the tests that call the real api. needs the key in `backend/.env`, skips without it. it spends a tiny bit of real credit, under a cent. never runs by default, and without `LECTURE_STUDY_LIVE=1` they skip even if you pass `-m live` or some other `-m`. `LECTURE_STUDY_LIVE=1 .venv/bin/pytest -m "live and real_pdf"` reads two slides of the linear regression lecture end to end.
 
+`LECTURE_STUDY_LIVE=1 .venv/bin/pytest -m live tests/test_generation_live.py -s` runs cards + quiz generation on 3 made up slides through the real api and prints the tokens, cost and what survived the checks. costs about a cent
+
 api docs at http://127.0.0.1:8000/docs when the backend is up
 
 ## todo
@@ -97,7 +111,7 @@ api docs at http://127.0.0.1:8000/docs when the backend is up
 - [x] basic app, subjects
 - [x] pdf upload + processing
 - [x] claude integration, usage tracking, reading the image slides
-- [ ] flashcards, cloze cards, quizzes
+- [x] flashcards, cloze cards, quizzes
 - [ ] spaced repetition (sm-2) + study sessions
 - [ ] assistant that answers questions from the slides
 - [ ] anki export, cleanup

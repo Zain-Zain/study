@@ -51,7 +51,7 @@ def test_live_slide_reading(tmp_path):
                 operation="read_slide",
                 lecture_id=None,
                 system=SLIDE_VISION_SYSTEM,
-                messages=slide_vision_messages(synthetic_slide(), "Gradient Descent"),
+                messages=slide_vision_messages(synthetic_slide(), ""),
                 output_format=SlideReading,
                 max_tokens=1000,
                 effort="low",
