@@ -85,3 +85,32 @@ def test_lecture_sha_unique_per_user(tmp_path):
     with pytest.raises(IntegrityError), engine.begin() as conn:
         conn.execute(insert, {"u": 1, "s": 1, "k": "k3"})
     engine.dispose()
+
+
+def test_migration_0004_cost_estimated(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+
+    from app.db import BACKEND_DIR
+
+    url = f"sqlite:///{tmp_path}/m.db"
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "0003")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO users (id, monthly_budget_usd) VALUES (1, 1.0)"))
+        conn.execute(
+            text(
+                "INSERT INTO ai_usage (user_id, operation, model, cost_usd, latency_ms, status)"
+                " VALUES (1, 'read_slide', 'm', 0.5, 10, 'ok')"
+            )
+        )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT cost_usd, cost_estimated FROM ai_usage")).all()
+    engine.dispose()
+    assert len(rows) == 1
+    assert float(rows[0][0]) == 0.5
+    assert not rows[0][1]

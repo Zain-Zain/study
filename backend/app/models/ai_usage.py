@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Index, Numeric, String, func
+from sqlalchemy import Boolean, ForeignKey, Index, Numeric, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base, UTCDateTime
@@ -23,6 +23,9 @@ class AiUsage(Base):
     cache_creation_input_tokens: Mapped[int] = mapped_column(default=0, server_default="0")
     cache_read_input_tokens: Mapped[int] = mapped_column(default=0, server_default="0")
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
+    cost_estimated: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0"
+    )  # true when the call died mid-flight and cost_usd is the worst-case estimate
     latency_ms: Mapped[int]
     status: Mapped[str] = mapped_column(String(16))  # ok | refused | bad_output | error
     error_code: Mapped[str | None] = mapped_column(String(40))

@@ -67,5 +67,15 @@ def text_tokens(text: str) -> int:
     return math.ceil(len(text) / 3)
 
 
-def estimate_usd(model: str, input_tokens: int, output_tokens: int) -> Decimal:
+def estimate_usd(
+    model: str, input_tokens: int, output_tokens: int, cache_write: bool = False
+) -> Decimal:
+    """Worst-case cost of a call; `cache_write` prices the input at the 5-minute cache-write rate."""
+    if cache_write:
+        return cost_usd(
+            model,
+            input_tokens=0,
+            output_tokens=output_tokens,
+            cache_creation_5m=input_tokens,
+        )
     return cost_usd(model, input_tokens=input_tokens, output_tokens=output_tokens)

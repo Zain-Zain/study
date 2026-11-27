@@ -59,3 +59,9 @@ def test_budget_reached_message_formats_cap():
     err = BudgetReached(Decimal(5))
     assert err.message == "This month's AI budget of $5.00 is used up. It resets on the 1st."
     assert (err.code, err.status) == ("budget_reached", 402)
+
+
+def test_estimate_usd_cache_write():
+    # input part only: 1M tokens at the 5-minute cache-write rate
+    assert pricing.estimate_usd(MODEL, 1_000_000, 0, cache_write=True) == Decimal("0.125")
+    assert pricing.estimate_usd(MODEL, 1_000_000, 0) == Decimal("0.1")

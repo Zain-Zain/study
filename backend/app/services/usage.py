@@ -115,14 +115,19 @@ def record_usage(
     status: str,
     error_code: str | None = None,
     request_id: str | None = None,
+    cost_override: Decimal | None = None,
+    cost_estimated: bool = False,
 ) -> AiUsage:
     figures = usage_figures(model, usage)
+    if cost_override is not None:
+        figures["cost_usd"] = cost_override
     row = AiUsage(
         user_id=user_id,
         lecture_id=lecture_id,
         operation=operation,
         model=model,
         **figures,
+        cost_estimated=cost_estimated,
         latency_ms=latency_ms,
         status=status,
         error_code=error_code,

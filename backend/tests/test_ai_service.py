@@ -11,6 +11,7 @@ from app.ai import pricing
 from app.ai.errors import (
     AiAuthFailed,
     AiBadOutput,
+    AiError,
     AiNotConfigured,
     AiRefused,
     AiUnavailable,
@@ -336,3 +337,141 @@ def test_guard_does_not_open_a_connection(keyed, factory, db, user):
         assert not fresh.in_transaction()
         assert _has_pending_writes(fresh) is False
         assert not fresh.in_transaction()
+
+
+def _gen_call(service, db, user, **extra):
+    return service.parse(
+        db,
+        user=user,
+        operation="generate_cards",
+        lecture_id=None,
+        system=extra.pop("system", SLIDE_VISION_SYSTEM),
+        messages=slide_vision_messages(b"\x89PNG fake", "Gradient"),
+        output_format=SlideReading,
+        max_tokens=extra.pop("max_tokens", 16000),
+        effort="high",
+        estimated_input_tokens=extra.pop("estimated", 5000),
+        **extra,
+    )
+
+
+def test_parse_sends_system_blocks_with_cache_control(keyed, factory, db, user):
+    blocks = [
+        {"type": "text", "text": "Be brief.", "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": "Slides follow."},
+    ]
+    fake = FakeAnthropic()
+    _gen_call(make_service(keyed, factory, fake), db, user, system=blocks, cache_prefix=True)
+    assert fake.requests[0]["system"] == blocks
+
+
+def test_parse_uses_per_call_timeout(keyed, factory, db, user, monkeypatch):
+    service = make_service(keyed, factory, FakeAnthropic())
+    client = service._get_client()
+    seen = []
+    original = client.with_options
+
+    def spy(**kw):
+        seen.append(kw)
+        return original(**kw)
+
+    monkeypatch.setattr(client, "with_options", spy)
+    _gen_call(service, db, user, timeout_s=180)
+    assert seen == [{"timeout": 180}]
+    seen.clear()
+    call(service, db, user)  # no timeout given: client default stays
+    assert seen == []
+
+
+@pytest.mark.parametrize("cache_prefix", [False, True])
+@pytest.mark.parametrize("exc", [httpx2.ReadTimeout("slow"), httpx2.ConnectError("no route")])
+def test_timeout_and_connection_errors_record_estimated_cost(
+    keyed, factory, db, user, exc, cache_prefix
+):
+    fake = FakeAnthropic(exc)
+    with pytest.raises(AiUnavailable):
+        _gen_call(make_service(keyed, factory, fake), db, user, cache_prefix=cache_prefix)
+    [row] = rows(factory)
+    assert (row.status, row.error_code) == ("error", "ai_unavailable")
+    assert row.cost_estimated is True
+    assert row.cost_usd == pricing.estimate_usd(MODEL, 5000, 16000, cache_write=cache_prefix)
+    assert row.cost_usd > 0
+
+
+@pytest.mark.parametrize(
+    ("status", "kind", "code"),
+    [
+        (400, "invalid_request_error", "ai_bad_output"),
+        (403, "permission_error", "ai_auth_failed"),
+        (429, "rate_limit_error", "ai_unavailable"),
+    ],
+)
+def test_status_error_mappings(keyed, factory, db, user, status, kind, code):
+    fake = FakeAnthropic((status, error_body(kind)))
+    with pytest.raises(AiError) as info:
+        call(make_service(keyed, factory, fake), db, user)
+    assert info.value.code == code
+    [row] = rows(factory)
+    assert row.error_code == code
+    assert row.cost_usd == 0
+    assert row.cost_estimated is False
+
+
+def test_output_config_schema_pinned(keyed, factory, db, user):
+    import anthropic
+
+    fake = FakeAnthropic()
+    call(make_service(keyed, factory, fake), db, user)
+    fmt = fake.requests[0]["output_config"]["format"]
+    assert fmt["schema"] == anthropic.transform_schema(SlideReading)
+
+
+def test_record_retry_only_on_fk_error(keyed, factory, db, user, monkeypatch):
+    import app.ai.service as service_module
+
+    real = service_module.record_usage
+    seen = []
+
+    def spy(session, **kw):
+        seen.append(kw["lecture_id"])
+        return real(session, **kw)
+
+    monkeypatch.setattr(service_module, "record_usage", spy)
+
+    # FK failure (lecture 999 does not exist): retried once, without the lecture
+    service = make_service(keyed, factory, FakeAnthropic())
+    service.parse(
+        db, user=user, operation="read_slide", lecture_id=999,
+        system=SLIDE_VISION_SYSTEM, messages=slide_vision_messages(b"x", "t"),
+        output_format=SlideReading, max_tokens=1000, effort="low",
+        estimated_input_tokens=1000,
+    )
+    assert seen == [999, None]
+    [row] = rows(factory)
+    assert row.lecture_id is None
+
+    # NOT NULL violation (operation=None): no retry, AiUnavailable
+    seen.clear()
+    with pytest.raises(AiUnavailable):
+        service.parse(
+            db, user=user, operation=None, lecture_id=999,
+            system=SLIDE_VISION_SYSTEM, messages=slide_vision_messages(b"x", "t"),
+            output_format=SlideReading, max_tokens=1000, effort="low",
+            estimated_input_tokens=1000,
+        )
+    assert seen == [999]
+    assert len(rows(factory)) == 1
+
+
+def test_client_closed_on_shutdown(keyed):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    app = create_app(keyed)
+    with TestClient(app):
+        service = make_service(keyed, app.state.session_factory, FakeAnthropic())
+        client = service._get_client()
+        app.state.ai = service
+        assert not client.is_closed()
+    assert client.is_closed()

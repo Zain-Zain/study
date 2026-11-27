@@ -1,5 +1,7 @@
 import logging
+import threading
 import time
+from decimal import Decimal
 from typing import TypeVar
 
 import anthropic
@@ -46,6 +48,11 @@ def _has_pending_writes(db: Session) -> bool:
     return bool(getattr(raw, "in_transaction", False))
 
 
+def _is_fk_error(exc: IntegrityError) -> bool:
+    orig = exc.orig
+    return "FOREIGN KEY" in str(orig) or getattr(orig, "pgcode", None) == "23503"
+
+
 class AnthropicService:
     """The single door to Claude: budget checks, usage recording and typed errors."""
 
@@ -61,6 +68,7 @@ class AnthropicService:
         self._http_client = http_client
         self._max_retries = max_retries
         self._client: anthropic.Anthropic | None = None
+        self._client_lock = threading.Lock()
 
     @property
     def configured(self) -> bool:
@@ -70,22 +78,33 @@ class AnthropicService:
         )
 
     def _get_client(self) -> anthropic.Anthropic:
-        if self._client is None:
-            key = self._settings.anthropic_api_key.get_secret_value().strip()
-            self._client = anthropic.Anthropic(
-                api_key=key,
-                timeout=self._settings.ai_request_timeout_s,
-                max_retries=self._max_retries,
-                http_client=self._http_client,
-            )
-        return self._client
+        with self._client_lock:
+            if self._client is None:
+                key = self._settings.anthropic_api_key.get_secret_value().strip()
+                self._client = anthropic.Anthropic(
+                    api_key=key,
+                    timeout=self._settings.ai_request_timeout_s,
+                    max_retries=self._max_retries,
+                    http_client=self._http_client,
+                )
+            return self._client
+
+    def close(self) -> None:
+        """Close the client if one was ever built (called from the app lifespan)."""
+        with self._client_lock:
+            client, self._client = self._client, None
+        if client is not None:
+            client.close()
 
     def _record(self, *, user, lecture_id, operation, usage, latency_ms, status,
-                error_code=None, request_id=None) -> None:
+                error_code=None, request_id=None, cost_override: Decimal | None = None,
+                cost_estimated: bool = False) -> None:
         # Own short session, committed at once: it is the money record and must
         # survive a rollback of the caller's transaction. The cost is logged first
         # so it survives even if the write fails.
         figures = usage_figures(self._settings.anthropic_model, usage)
+        if cost_override is not None:
+            figures["cost_usd"] = cost_override
         line = "ai call op=%s status=%s in=%s out=%s cost=%s request_id=%s" % (  # noqa: UP031
             operation,
             status,
@@ -111,11 +130,15 @@ class AnthropicService:
                         status=status,
                         error_code=error_code,
                         request_id=request_id,
+                        cost_override=cost_override,
+                        cost_estimated=cost_estimated,
                     )
                     session.commit()
                 return
-            except IntegrityError:
-                if target is None:
+            except IntegrityError as exc:
+                # Only a vanished lecture (FK failure) is worth a retry without it;
+                # anything else would fail the same way again.
+                if target is None or not _is_fk_error(exc):
                     log.error("ai usage NOT recorded (IntegrityError): %s", line)
                     raise AiUnavailable() from None
             except SQLAlchemyError as exc:
@@ -129,12 +152,14 @@ class AnthropicService:
         user: User,
         operation: str,
         lecture_id: int | None,
-        system: str,
+        system: str | list[dict],
         messages: list[dict],
         output_format: type[T],
         max_tokens: int,
         effort: str,
         estimated_input_tokens: int,
+        timeout_s: float | None = None,
+        cache_prefix: bool = False,
     ) -> T:
         """Call Claude and return the validated output.
 
@@ -156,7 +181,12 @@ class AnthropicService:
             db,
             settings,
             user,
-            pricing.estimate_usd(settings.anthropic_model, estimated_input_tokens, max_tokens),
+            pricing.estimate_usd(
+                settings.anthropic_model,
+                estimated_input_tokens,
+                max_tokens,
+                cache_write=cache_prefix,
+            ),
         )
 
         ctx = {"user": user, "lecture_id": lecture_id, "operation": operation}
@@ -169,7 +199,10 @@ class AnthropicService:
         # truncated or invalid JSON and drops the response, and with it the usage
         # that was billed. The schema is the SDK's own transform, as parse sends it.
         try:
-            response = self._get_client().messages.create(
+            client = self._get_client()
+            if timeout_s is not None:
+                client = client.with_options(timeout=timeout_s)
+            response = client.messages.create(
                 model=settings.anthropic_model,
                 max_tokens=max_tokens,
                 system=system,
@@ -184,9 +217,19 @@ class AnthropicService:
             )
         except anthropic.AnthropicError as exc:
             mapped = self._map_error(exc)
+            # A timeout or dropped connection may still have been billed, so book the
+            # worst case rather than nothing; other errors never reached the model.
+            estimated = isinstance(exc, anthropic.APIConnectionError)
             self._record(**ctx, usage=None, latency_ms=elapsed_ms(), status="error",
                          error_code=mapped.code,
-                         request_id=getattr(exc, "request_id", None))
+                         request_id=getattr(exc, "request_id", None),
+                         cost_override=pricing.estimate_usd(
+                             settings.anthropic_model,
+                             estimated_input_tokens,
+                             max_tokens,
+                             cache_write=cache_prefix,
+                         ) if estimated else None,
+                         cost_estimated=estimated)
             raise mapped from exc
 
         usage = response.usage.model_dump() if response.usage else None
