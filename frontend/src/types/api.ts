@@ -102,3 +102,41 @@ export interface Usage {
   by_day: { date: string; calls: number; cost_usd: string }[];
   budget: { app_cap_usd: string; app_spent_usd: string; user_cap_usd: string | null; user_spent_usd: string };
 }
+
+export interface DeckCounts {
+  draft: number;
+  approved: number;
+  rejected: number;
+}
+
+export interface Deck {
+  id: number;
+  subject_id: number;
+  name: string;
+  counts: DeckCounts;
+}
+
+export type CardStatus = "draft" | "approved" | "rejected";
+export type CardType = "qa" | "cloze";
+
+export interface Card {
+  id: number;
+  deck_id: number;
+  lecture_id: number | null;
+  lecture_title: string | null;
+  source_slides: number[];
+  type: CardType;
+  front: string;
+  back: string;
+  status: CardStatus;
+  origin: "ai" | "user";
+  support: "supported" | "weak";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CardInput {
+  type: CardType;
+  front: string;
+  back: string;
+}

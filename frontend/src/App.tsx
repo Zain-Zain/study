@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router";
 import { AppShell } from "./components/layout/AppShell";
 import AssistantPage from "./pages/AssistantPage";
+import DeckPage from "./pages/DeckPage";
 import DashboardPage from "./pages/DashboardPage";
 import LecturePage from "./pages/LecturePage";
 import LibraryPage from "./pages/LibraryPage";
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="library" element={<LibraryPage />} />
         <Route path="library/subjects/:subjectId" element={<SubjectPage />} />
         <Route path="library/lectures/:lectureId" element={<LecturePage />} />
+        <Route path="library/decks/:deckId" element={<DeckPage />} />
         <Route path="study" element={<StudyPage />} />
         <Route path="quiz" element={<QuizPage />} />
         <Route path="assistant" element={<AssistantPage />} />

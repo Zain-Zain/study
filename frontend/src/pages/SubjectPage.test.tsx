@@ -55,12 +55,23 @@ const fileInput = () => document.querySelector<HTMLInputElement>('input[type="fi
 describe("SubjectPage", () => {
   const fetchMock = vi.fn();
   let lectures: unknown[];
+  let decks: unknown[];
 
   beforeEach(() => {
     lectures = [];
+    decks = [];
     fetchMock.mockReset();
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/subjects/1") return json(200, subject);
+      if (url === "/api/subjects/1/decks" && !init?.method) return json(200, decks);
+      if (url === "/api/subjects/1/decks" && init?.method === "POST") {
+        const { name } = JSON.parse(init.body as string);
+        if (name === "Dup") {
+          return json(409, { error: { code: "deck_exists", message: "You already have a deck called 'Dup' in this subject." } });
+        }
+        decks = [...decks, { id: 3, subject_id: 1, name, counts: { draft: 0, approved: 0, rejected: 0 } }];
+        return json(201, decks[decks.length - 1]);
+      }
       if (url === "/api/subjects/1/lectures" && !init?.method) return json(200, lectures);
       throw new Error(`unexpected ${init?.method ?? "GET"} ${url}`);
     });
@@ -105,6 +116,7 @@ describe("SubjectPage", () => {
   it("uploads a PDF as FormData and refreshes", async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/subjects/1") return json(200, subject);
+      if (url === "/api/subjects/1/decks") return json(200, []);
       if (url === "/api/subjects/1/lectures" && init?.method === "POST") {
         lectures = [lecture({ status: "queued" })];
         return json(201, { ...lecture({ status: "queued" }), reused: false });
@@ -146,6 +158,7 @@ describe("SubjectPage", () => {
     const message = "This PDF is password-protected. Remove the password and upload it again.";
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/subjects/1") return json(200, subject);
+      if (url === "/api/subjects/1/decks") return json(200, []);
       if (init?.method === "POST") return json(422, { error: { code: "encrypted_pdf", message } });
       return json(200, []);
     });
@@ -159,6 +172,7 @@ describe("SubjectPage", () => {
   it("navigates to existing lecture when reused", async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === "/api/subjects/1") return json(200, subject);
+      if (url === "/api/subjects/1/decks") return json(200, []);
       if (url === "/api/subjects/1/lectures" && init?.method === "POST") {
         return json(200, { ...lecture(), reused: true });
       }
@@ -175,6 +189,30 @@ describe("SubjectPage", () => {
       await screen.findByText("You'd already uploaded this PDF, so here's the existing lecture."),
     ).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 1, name: "Linear Regression" })).toBeInTheDocument();
+  });
+
+  it("lists decks and creates a new one", async () => {
+    decks = [{ id: 2, subject_id: 1, name: "Midterm", counts: { draft: 4, approved: 12, rejected: 1 } }];
+    const user = userEvent.setup();
+    renderPage();
+    const link = await screen.findByRole("link", { name: "Midterm" });
+    expect(link).toHaveAttribute("href", "/library/decks/2");
+    expect(within(link.closest("li")!).getByText("12 approved · 4 drafts")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Decks" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "New deck" }));
+    await user.type(screen.getByRole("textbox", { name: "Deck name" }), "Finals");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByRole("link", { name: "Finals" })).toHaveAttribute("href", "/library/decks/3");
+  });
+
+  it("shows a duplicate deck name error", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "New deck" }));
+    await user.type(screen.getByRole("textbox", { name: "Deck name" }), "Dup");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You already have a deck called 'Dup'");
   });
 
   it("unknown subject shows not-found message", async () => {
