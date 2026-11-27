@@ -1,0 +1,13 @@
+.git
+backend/.env
+backend/data
+**/.venv
+**/node_modules
+backend/tests/fixtures/private
+.superpowers
+docs/superpowers
+deploy
+frontend/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache

@@ -50,5 +50,5 @@ def delete_subject(
     user: User = Depends(get_current_user),  # noqa: B008
     settings: Settings = Depends(get_app_settings),  # noqa: B008
 ):
-    service.delete_subject(db, user, subject_id, settings.uploads_dir)
+    service.delete_subject(db, settings, user, subject_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

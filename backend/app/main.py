@@ -2,8 +2,10 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import sessionmaker
 
 from app.ai.runtime import set_ai_service
@@ -85,7 +87,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_middleware(OriginCheckMiddleware, allowed=settings.cors_origins)
     register_error_handlers(app)
     app.include_router(api_router)
+    if settings.static_dir is not None:
+        _serve_frontend(app, settings.static_dir.resolve())
     return app
+
+
+def _serve_frontend(app: FastAPI, root) -> None:
+    app.mount("/assets", StaticFiles(directory=root / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404)
+        file = (root / path).resolve()
+        if file.is_file() and file.is_relative_to(root):
+            return FileResponse(file)
+        return FileResponse(root / "index.html")
 
 
 app = create_app()

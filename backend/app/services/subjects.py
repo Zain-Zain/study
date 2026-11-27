@@ -1,11 +1,11 @@
-from pathlib import Path
-
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings
 from app.core.errors import AppError
 from app.models import Lecture, Subject, User
+from app.services import blobstore
 from app.services.storage import lecture_dir, remove_lecture_dir
 
 
@@ -68,15 +68,16 @@ def rename_subject(db: Session, user: User, subject_id: int, name: str) -> Subje
     return subject
 
 
-def delete_subject(db: Session, user: User, subject_id: int, uploads_dir: Path) -> None:
+def delete_subject(db: Session, settings: Settings, user: User, subject_id: int) -> None:
     subject = get_subject(db, user, subject_id)
     keys = db.scalars(
         select(Lecture.storage_key).where(
             Lecture.subject_id == subject.id, Lecture.user_id == user.id
         )
     ).all()
-    directories = [lecture_dir(uploads_dir, user.id, key) for key in keys]
+    directories = [lecture_dir(settings.uploads_dir, user.id, key) for key in keys]
     db.delete(subject)
     db.commit()
     for directory in directories:
         remove_lecture_dir(directory)
+        blobstore.delete_dir(settings, directory)

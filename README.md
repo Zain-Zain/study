@@ -53,6 +53,7 @@ all optional, in `backend/.env`
 - `USER_MONTHLY_BUDGET_USD` - 0.25 (only matters once theres logins)
 - `DATABASE_URL`, `UPLOADS_DIR` - default to backend/data
 - `CORS_ORIGINS`, `LOG_LEVEL`
+- online only: `AUTH_MODE` (`local` default, `password` for logins), `SIGNUP_CODE`, `STATIC_DIR`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
 
 ## uploading lectures
 
@@ -91,6 +92,34 @@ the assistant page is a chat about your lectures. start a new chat and pick what
 ## usage and costs
 
 the usage page shows what ive spent this month and per day. theres a monthly cap (`APP_MONTHLY_BUDGET_USD`, 5 by default). if a read would go over it, it gets blocked before the call, not after. the check uses a worst-case estimate, so a read can get blocked a bit before you actually hit the cap.
+
+## putting it online
+
+runs on cloudflare containers (one container running the backend + the built frontend), neon for postgres, r2 for the lecture files. a tiny worker in `deploy/` just forwards every request to the container. steps in order:
+
+1. get the cloudflare workers paid plan ($5/mo). containers need it. the domain (`zainsajid.dev`) has to already be on cloudflare, because `study.zainsajid.dev` is set up as a custom domain in `deploy/wrangler.jsonc`
+2. make a project on neon.tech. on the project dashboard hit "connect" and copy the connection string (`postgresql://user:pass@host/db?sslmode=require`). thats your `DATABASE_URL`, paste it as is, the app rewrites it to the right driver itself
+3. cloudflare dashboard -> R2 -> create bucket (any name, e.g. `lecture-study`). then R2 overview -> "manage API tokens" -> create API token with "object read & write" on that bucket. copy the access key id + secret access key (only shown once). the endpoint is `https://<account id>.r2.cloudflarestorage.com`, account id is on the right of the R2 overview page
+4. make a cloudflare API token: my profile -> API tokens -> create token -> use the "edit cloudflare workers" template (if the deploy later complains about containers/cloudchamber permissions, add account -> cloudchamber -> edit to it). then in the github repo go to settings -> secrets and variables -> actions and add `CLOUDFLARE_API_TOKEN` (that token) and `CLOUDFLARE_ACCOUNT_ID` (same account id as above)
+5. on github go to the actions tab -> deploy -> run workflow. it builds the docker image and deploys, first time takes a few minutes. i havent got docker locally so this is how it gets built
+6. set the worker secrets, from the `deploy/` folder (do `npm install` there once, and `npx wrangler login` the first time):
+
+```bash
+cd deploy
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put DATABASE_URL
+npx wrangler secret put SIGNUP_CODE
+npx wrangler secret put R2_BUCKET
+npx wrangler secret put R2_ENDPOINT
+npx wrangler secret put R2_ACCESS_KEY_ID
+npx wrangler secret put R2_SECRET_ACCESS_KEY
+```
+
+each one prompts for the value. `SIGNUP_CODE` is the invite code, anyone who has it can sign up and spend my anthropic credit, so pick something random and only give it to people i trust. the container reads these when it starts, so if it was already running, hit the deploy workflow again (or wait out the 30 min sleep)
+
+7. open https://study.zainsajid.dev, sign up with the invite code. the first load is slow (cold start, the container has to boot and run the migrations)
+
+things to know: theres only ever one container (`max_instances: 1`), it sleeps after 30 min of nothing, and its disk is wiped when it does. the db is on neon and the lecture files get copied to r2 and pulled back when needed, so nothing is lost. the login rate limit is kept in memory so it resets on a restart
 
 ## tests
 

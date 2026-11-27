@@ -36,6 +36,7 @@ from app.jobs.queue import enqueue_job
 from app.models import Job, Lecture, Slide, User
 from app.retrieval.index import reindex_lecture
 from app.schemas.lecture import BudgetOut, Progress, ReadingJobOut, ReadingOut
+from app.services import blobstore
 from app.services.storage import lecture_dir, slide_image_path
 from app.services.usage import (
     cache_get,
@@ -110,7 +111,9 @@ class ReadingState:
 
 
 def _directory(settings: Settings, lecture: Lecture) -> Path:
-    return lecture_dir(settings.uploads_dir, lecture.user_id, lecture.storage_key)
+    directory = lecture_dir(settings.uploads_dir, lecture.user_id, lecture.storage_key)
+    blobstore.pull_dir(settings, directory)
+    return directory
 
 
 def _costs(

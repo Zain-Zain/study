@@ -1,0 +1,19 @@
+{
+  "name": "lecture-study",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "containers": [
+    {
+      "class_name": "AppContainer",
+      "image": "../Dockerfile",
+      "image_build_context": "..",
+      "max_instances": 1,
+      "instance_type": "standard-1"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [{ "name": "APP", "class_name": "AppContainer" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AppContainer"] }],
+  "routes": [{ "pattern": "study.zainsajid.dev", "custom_domain": true }]
+}

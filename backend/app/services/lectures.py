@@ -14,6 +14,7 @@ from app.jobs.queue import enqueue_job
 from app.models import Job, Lecture, Slide, Subject, User
 from app.pdf.validate import inspect_pdf
 from app.schemas.lecture import LectureDetailOut, LectureOut, Progress
+from app.services import blobstore
 from app.services.common import get_owned
 from app.services.storage import (
     lecture_dir,
@@ -153,6 +154,7 @@ def delete_lecture(db: Session, settings: Settings, user: User, lecture_id: int)
     db.delete(lecture)
     db.commit()
     remove_lecture_dir(directory)
+    blobstore.delete_dir(settings, directory)
 
 
 def list_slides(db: Session, user: User, lecture_id: int) -> list[Slide]:
@@ -184,6 +186,7 @@ def slide_image(
     if slide is None or not slide.has_image:
         raise missing
     directory = lecture_dir(settings.uploads_dir, user.id, lecture.storage_key)
+    blobstore.pull_dir(settings, directory)
     path = slide_image_path(directory, number, size)
     if not path.is_file():
         raise missing
@@ -247,6 +250,7 @@ def create_lecture_from_upload(
         directory = lecture_dir(settings.uploads_dir, user.id, key)
         directory.mkdir(parents=True)
         os.replace(part, source_path(directory))
+        blobstore.push_dir(settings, directory)
         original = PurePath(filename).name[:255] or "upload.pdf"
         lecture = Lecture(
             user_id=user.id,
@@ -270,6 +274,7 @@ def create_lecture_from_upload(
         db.rollback()
         if directory is not None:
             remove_lecture_dir(directory)
+            blobstore.delete_dir(settings, directory)
         found = _existing(db, user, sha256)
         if found is None:
             raise
@@ -278,6 +283,7 @@ def create_lecture_from_upload(
         db.rollback()
         if directory is not None:
             remove_lecture_dir(directory)
+            blobstore.delete_dir(settings, directory)
         raise
     finally:
         part.unlink(missing_ok=True)

@@ -12,6 +12,7 @@ from app.models import Job, Lecture, Slide
 from app.pdf.extract import extract_pages
 from app.pdf.render import render_pages
 from app.retrieval.index import reindex_lecture
+from app.services import blobstore
 from app.services.slide_reading import reading_cache_key
 from app.services.storage import (
     lecture_dir,
@@ -65,6 +66,7 @@ def process_lecture(
         job.progress_total = lecture.page_count
         job.progress_done = 0
         db.commit()
+        blobstore.pull_dir(settings, directory)
         out.mkdir(parents=True, exist_ok=True)
         with (
             closing(extract_pages(src)) as pages,
@@ -122,6 +124,7 @@ def process_lecture(
                     raise JobStopped
                 if not _exists(db, lecture_id):
                     remove_lecture_dir(directory)
+                    blobstore.delete_dir(settings, directory)
                     return
 
         if produced < total:
@@ -132,6 +135,7 @@ def process_lecture(
                     f"Only {produced} of {total} slides could be read.",
                 )
             )
+        blobstore.push_dir(settings, directory)
         lecture.warnings = warnings
         lecture.status = "ready"
         lecture.error = None
@@ -149,6 +153,7 @@ def process_lecture(
         db.rollback()
         if not _exists(db, lecture_id):
             remove_lecture_dir(directory)
+            blobstore.delete_dir(settings, directory)
             return
         logger.exception("processing lecture %s failed", lecture_id)
         lecture = db.get(Lecture, lecture_id, populate_existing=True)

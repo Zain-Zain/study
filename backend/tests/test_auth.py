@@ -217,3 +217,19 @@ def test_0008_round_trip_keeps_rows(tmp_path):
         assert conn.execute(text("SELECT COUNT(*) FROM sessions")).scalar_one() == 0
     engine.dispose()
 
+
+
+def test_rate_limit_uses_cf_connecting_ip(pw):
+    signup(pw)
+    for n in range(20):  # 20 failures from one visitor (different emails) lock that IP only
+        r = pw.post(
+            "/api/auth/login",
+            json={"email": f"x{n}@example.com", "password": "wrong-pass-1"},
+            headers={**H, "CF-Connecting-IP": "1.2.3.4"},
+        )
+        assert r.status_code == 401
+    body = {"email": "a@example.com", "password": PW}
+    locked = pw.post("/api/auth/login", json=body, headers={**H, "CF-Connecting-IP": "1.2.3.4"})
+    assert locked.status_code == 429
+    other = pw.post("/api/auth/login", json=body, headers={**H, "CF-Connecting-IP": "5.6.7.8"})
+    assert other.status_code == 200

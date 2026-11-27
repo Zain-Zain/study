@@ -10,3 +10,5 @@ frontend/dist/
 backend/tests/fixtures/private/
 docs/superpowers/
 .superpowers/
+deploy/node_modules/
+deploy/.wrangler/

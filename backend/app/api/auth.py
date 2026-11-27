@@ -52,7 +52,10 @@ def login(
     settings: Settings = Depends(get_app_settings),  # noqa: B008
     now: datetime = Depends(get_now),  # noqa: B008
 ):
-    ip = request.client.host if request.client else "unknown"
+    # behind the Cloudflare Worker the socket peer is not the visitor
+    ip = request.headers.get("cf-connecting-ip") or (
+        request.client.host if request.client else "unknown"
+    )
     user = service.login(db, body.email, body.password, ip)
     _set_cookie(response, service.start_session(db, user, settings, now), settings)
     return user

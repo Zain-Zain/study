@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     static_dir: Path | None = None
     run_migrations_on_startup: bool = True
+    r2_bucket: str | None = None
+    r2_endpoint: str | None = None
+    r2_access_key_id: str | None = None
+    r2_secret_access_key: SecretStr | None = None
 
     @field_validator("database_url")
     @classmethod
