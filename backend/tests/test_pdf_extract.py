@@ -11,6 +11,7 @@ from tests.pdf_factory import (
     flat_text_page,
     image_only_page,
     make_pdf,
+    numbered_page,
     slide_number_page,
     sparse_grid_page,
     table_page,
@@ -52,6 +53,21 @@ def test_wrapped_bullet_is_one_block(tmp_path: Path):
     bullets = _bullets(page)
     assert len(bullets) == 1
     assert bullets[0]["text"] == "The first half of it and the second half"
+
+
+def test_numbered_items_split(tmp_path: Path):
+    page = _page(
+        tmp_path,
+        numbered_page(
+            "Workflow", [("Load the data", "from the csv file"), ("Fit the model", None)]
+        ),
+    )
+    bullets = _bullets(page)
+    assert [b["text"] for b in bullets] == [
+        "1. Load the data from the csv file",
+        "2. Fit the model",
+    ]
+    assert page.blocks[0] == {"type": "heading", "text": "Workflow"}
 
 
 def test_monospace_lines_become_code(tmp_path: Path):

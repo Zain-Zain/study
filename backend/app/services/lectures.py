@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.errors import AppError, file_too_large
+from app.core.errors import AppError, file_too_large, job_running
 from app.jobs.queue import enqueue_job
 from app.models import Job, Lecture, Slide, Subject, User
 from app.pdf.validate import inspect_pdf
@@ -126,6 +126,23 @@ def list_lectures(db: Session, user: User, subject_id: int) -> list[LectureOut]:
 def rename_lecture(db: Session, user: User, lecture_id: int, title: str) -> LectureOut:
     lecture = get_lecture(db, user, lecture_id)
     lecture.title = title
+    db.commit()
+    return lecture_out(db, lecture)
+
+
+def reprocess_lecture(db: Session, user: User, lecture_id: int) -> LectureOut:
+    """Extract a lecture again (e.g. after extraction fixes). Cached readings come back free."""
+    lecture = get_lecture(db, user, lecture_id)
+    busy = db.scalars(
+        select(Job.id).where(
+            Job.lecture_id == lecture.id, Job.status.in_(("queued", "running"))
+        )
+    ).first()
+    if lecture.status not in ("ready", "failed") or busy is not None:
+        raise job_running()
+    lecture.status = "queued"
+    lecture.error = None
+    enqueue_job(db, user_id=user.id, type=EXTRACT_JOB, lecture_id=lecture.id, payload={})
     db.commit()
     return lecture_out(db, lecture)
 

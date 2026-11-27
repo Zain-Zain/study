@@ -11,12 +11,14 @@ from app.jobs.errors import READ_ERROR, JobStopped, error_text
 from app.models import Job, Lecture, Slide
 from app.pdf.extract import extract_pages
 from app.pdf.render import render_pages
+from app.services.slide_reading import reading_cache_key
 from app.services.storage import (
     lecture_dir,
     remove_lecture_dir,
     slides_dir,
     source_path,
 )
+from app.services.usage import cache_get
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +40,8 @@ def process_lecture(
     lecture_id, job_id = lecture.id, job.id
     directory = lecture_dir(settings.uploads_dir, lecture.user_id, lecture.storage_key)
     user_id = lecture.user_id
+    total = lecture.page_count
+    model = settings.anthropic_model
 
     warnings: list[dict] = []
     produced = 0
@@ -58,19 +62,23 @@ def process_lecture(
             for number, (page, render) in enumerate(
                 zip(pages, renders, strict=False), 1
             ):
-                db.add(
-                    Slide(
-                        user_id=user_id,
-                        lecture_id=lecture_id,
-                        number=number,
-                        text=page.text,
-                        blocks=page.blocks,
-                        char_count=page.char_count,
-                        image_coverage=page.image_coverage,
-                        needs_vision=page.needs_vision,
-                        has_image=render.ok,
-                    )
+                slide = Slide(
+                    user_id=user_id,
+                    lecture_id=lecture_id,
+                    number=number,
+                    text=page.text,
+                    blocks=page.blocks,
+                    char_count=page.char_count,
+                    image_coverage=page.image_coverage,
+                    needs_vision=page.needs_vision,
+                    has_image=render.ok,
                 )
+                # Readings Claude already paid for come back from the cache: no call, no usage.
+                cached = cache_get(db, user_id, reading_cache_key(lecture, number, model))
+                if cached is not None:
+                    slide.vision_text = cached["text"]
+                    slide.vision_description = cached["description"]
+                db.add(slide)
                 produced = number
                 job.progress_done = number
                 db.commit()
@@ -96,13 +104,13 @@ def process_lecture(
                             f"Slide {number} is mostly images, so little text could be read.",
                         )
                     )
-                if should_stop():
+                # After the last page there is nothing left to resume, so finish instead.
+                if number < total and should_stop():
                     raise JobStopped
                 if not _exists(db, lecture_id):
                     remove_lecture_dir(directory)
                     return
 
-        total = lecture.page_count
         if produced < total:
             warnings.append(
                 _warning(

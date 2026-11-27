@@ -64,6 +64,23 @@ def wrapped_bullet_page(title: str, first: str, second: str) -> PageBuilder:
     return build
 
 
+def numbered_page(title: str, items: Sequence[tuple[str, str | None]]) -> PageBuilder:
+    """Numbered steps; an item's second element is a wrapped line indented under its text."""
+
+    def build(c: Canvas) -> None:
+        _title(c, title)
+        c.setFont("Vera", 24)
+        y = LANDSCAPE[1] - 160
+        for n, (text, tail) in enumerate(items, 1):
+            c.drawString(60, y, f"{n}. {text}")
+            if tail:
+                y -= 28
+                c.drawString(60 + 30, y, tail)
+            y -= 50
+
+    return build
+
+
 def two_column_page(left: Sequence[str], right: Sequence[str]) -> PageBuilder:
     def build(c: Canvas) -> None:
         c.setFont("Helvetica", 24)

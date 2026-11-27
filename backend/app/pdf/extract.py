@@ -14,6 +14,7 @@ MIN_CHARS = 60
 MAX_IMAGE_COVERAGE = 0.40
 BULLET_GLYPHS = "•◦▪▫‣⁃●○■□–➢➤✓✔-"
 BULLET_RE = re.compile(rf"^[{re.escape(BULLET_GLYPHS)}]\s+")
+NUMBER_RE = re.compile(r"^\s*\d{1,2}[.)]\s+\S")
 MONO_MARKERS = ("mono", "courier", "consolas", "menlo", "code", "inconsolata")
 BULLET_CLUSTER_PT = 6
 HEADING_ZONE = 0.25
@@ -37,6 +38,19 @@ class PageExtract:
     image_coverage: float
     needs_vision: bool
     error: str | None = None
+
+
+def _item_text(text: str) -> str | None:
+    """The bullet text if this line starts a list item (glyph or number), else None.
+
+    A glyph is dropped; a number stays, so "1. Load the data" keeps its order."""
+    text = text.strip()
+    glyph = BULLET_RE.match(text + " ")
+    if glyph:
+        return text[glyph.end() :].strip() if glyph.end() <= len(text) else ""
+    if NUMBER_RE.match(text):
+        return text
+    return None
 
 
 def needs_vision(char_count: int, image_coverage: float) -> bool:
@@ -127,7 +141,7 @@ def _extract_page(page) -> PageExtract:
         for b in kept
         if not _is_mono(box_chars[id(b)])
         for ln in box_lines[id(b)]
-        if BULLET_RE.match(ln["text"].strip() + " ")
+        if _item_text(ln["text"]) is not None
     ]
     levels = _cluster_levels(bullet_x0s)
 
@@ -194,7 +208,7 @@ def _split_heading(lines: list[dict], chars: list[dict]) -> tuple[list[dict], li
     biggest = max((line_size(ln) for ln in ordered), default=0)
     split = 0
     for ln in ordered:
-        if BULLET_RE.match(ln["text"].strip() + " ") or line_size(ln) < HEADING_LINE_RATIO * biggest:
+        if _item_text(ln["text"]) is not None or line_size(ln) < HEADING_LINE_RATIO * biggest:
             break
         split += 1
     if split == 0:  # never leave the heading empty
@@ -213,7 +227,7 @@ def _find_heading(page, kept: list[dict], box_chars: dict, chars: list[dict]) ->
         return max(sized) if sized else 0
 
     def eligible(b: dict) -> bool:
-        return not _is_mono(box_chars[id(b)]) and not BULLET_RE.match(b["text"].strip() + " ")
+        return not _is_mono(box_chars[id(b)]) and _item_text(b["text"]) is None
 
     if len(kept) == 1:
         only = kept[0]
@@ -263,16 +277,16 @@ def _text_blocks(
         text = ln["text"].strip()
         if not text:
             continue
-        match = BULLET_RE.match(text + " ")
-        if first and bullet is not None and (match or not _continues(ln, bullet_x0, bottom)):
+        item = _item_text(text)
+        if first and bullet is not None and (item is not None or not _continues(ln, bullet_x0, bottom)):
             bullet = None  # a carried bullet only continues into an adjacent, glyph-less line
         first = False
-        if match:
+        if item is not None:
             flush_paragraph()
             bullet_x0 = ln["x0"]
             bullet = {
                 "type": "bullet",
-                "text": text[match.end() :].strip() if match.end() <= len(text) else "",
+                "text": item,
                 "level": levels.get(bullet_x0, 0),
             }
             blocks.append(bullet)

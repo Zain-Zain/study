@@ -149,3 +149,74 @@ def test_reading_job_below_cap_is_requeued(factory, settings):
     with factory() as db:
         assert db.get(Job, job_id).status == "queued"
         assert db.get(Lecture, lecture_id).status == "ready"
+
+
+def test_vanish_integrity_error_path(factory, settings, tmp_path, monkeypatch):
+    """The lecture disappears between two slide commits, so the next insert hits the FK."""
+    from sqlalchemy import select
+
+    from app.models import Slide
+    from app.services import lecture_processing
+    from app.services.storage import lecture_dir
+
+    lecture_id, _ = seed_lecture(factory, settings, four_page_pdf(tmp_path / "a.pdf"))
+    with factory() as db:
+        lecture = db.get(Lecture, lecture_id)
+        directory = lecture_dir(settings.uploads_dir, lecture.user_id, lecture.storage_key)
+    real_render = lecture_processing.render_pages
+
+    def deleting_render(path, out_dir):
+        for number, result in enumerate(real_render(path, out_dir), 1):
+            if number == 2:  # gone before slide 2 is committed
+                with factory() as other:
+                    other.delete(other.get(Lecture, lecture_id))
+                    other.commit()
+            yield result
+
+    monkeypatch.setattr(lecture_processing, "render_pages", deleting_render)
+    assert run_pending_jobs(factory, settings) == 1
+
+    with factory() as db:
+        assert db.get(Lecture, lecture_id) is None
+        assert db.scalars(select(Slide).where(Slide.lecture_id == lecture_id)).all() == []
+        assert db.scalars(select(Job).where(Job.status == "running")).all() == []
+    assert not directory.exists()
+
+
+def test_stop_checked_before_vanish(factory, settings, tmp_path):
+    """Stop and delete on the same page: the stop wins, the handler asks to be requeued."""
+    import pytest
+
+    from app.jobs.errors import JobStopped
+    from app.services.lecture_processing import process_lecture
+    from app.services.storage import lecture_dir
+
+    lecture_id, job_id = seed_lecture(factory, settings, four_page_pdf(tmp_path / "a.pdf"))
+    with factory() as db:
+        lecture = db.get(Lecture, lecture_id)
+        directory = lecture_dir(settings.uploads_dir, lecture.user_id, lecture.storage_key)
+
+    def stop_and_delete() -> bool:
+        with factory() as other:
+            other.delete(other.get(Lecture, lecture_id))
+            other.commit()
+        return True
+
+    with factory() as db:
+        job = db.get(Job, job_id)
+        with pytest.raises(JobStopped):
+            process_lecture(db, settings, job, stop_and_delete)
+    assert directory.exists()  # the vanish branch (which removes it) never ran
+
+
+def test_stop_after_last_page_completes(factory, settings, tmp_path):
+    lecture_id, job_id = seed_lecture(factory, settings, four_page_pdf(tmp_path / "a.pdf"))
+    state = {"n": 0}
+
+    def stop_after_last_page() -> bool:
+        state["n"] += 1  # 1: pre-claim, 2-5: after pages 1-4
+        return state["n"] >= 5
+
+    run_pending_jobs(factory, settings, should_stop=stop_after_last_page)
+    lecture, job, count = lecture_state(factory, lecture_id, job_id)
+    assert (lecture.status, job.status, count) == ("ready", "done", 4)

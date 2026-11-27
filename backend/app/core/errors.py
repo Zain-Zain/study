@@ -30,6 +30,10 @@ def file_too_large(max_upload_bytes: int) -> AppError:
     return AppError(413, "file_too_large", f"PDFs can be at most {megabytes} MB.")
 
 
+def job_running() -> AppError:
+    return AppError(409, "job_running", "This lecture already has work in progress.")
+
+
 _LOCATIONS = {"body", "query", "path", "header", "cookie"}
 
 

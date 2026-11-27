@@ -28,7 +28,7 @@ from app.ai.prompts import (
 )
 from app.ai.service import AnthropicService
 from app.core.config import Settings
-from app.core.errors import AppError
+from app.core.errors import AppError, job_running
 from app.db import utcnow
 from app.jobs.errors import JobStopped
 from app.jobs.queue import enqueue_job
@@ -225,7 +225,7 @@ def start_reading(
         )
     ).first()
     if busy is not None:
-        raise AppError(409, "job_running", "This lecture already has work in progress.")
+        raise job_running()
     if not ai.configured:
         raise AiNotConfigured()
 

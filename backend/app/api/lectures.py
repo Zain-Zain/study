@@ -87,6 +87,24 @@ def rename_lecture(
     return service.rename_lecture(db, user, lecture_id, body.title)
 
 
+@router.post(
+    "/lectures/{lecture_id}/reprocess",
+    response_model=LectureOut,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def reprocess_lecture(
+    lecture_id: int,
+    request: Request,
+    db: Session = Depends(get_db),  # noqa: B008
+    user: User = Depends(get_current_user),  # noqa: B008
+):
+    out = service.reprocess_lecture(db, user, lecture_id)
+    worker = request.app.state.job_worker
+    if worker is not None:
+        worker.notify()
+    return out
+
+
 @router.delete("/lectures/{lecture_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_lecture(
     lecture_id: int,
