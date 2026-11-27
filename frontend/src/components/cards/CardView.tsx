@@ -4,15 +4,22 @@ import { SlideChips } from "./SlideChips";
 
 const CLOZE = /\{\{c\d+::([\s\S]*?)\}\}/g;
 
-export function ClozeText({ text }: { text: string }) {
+/** With `hidden`, each cloze span shows as a blank until the answer is revealed. */
+export function ClozeText({ text, hidden = false }: { text: string; hidden?: boolean }) {
   const parts: ReactNode[] = [];
   let last = 0;
   for (const match of text.matchAll(CLOZE)) {
     if (match.index > last) parts.push(text.slice(last, match.index));
     parts.push(
-      <mark key={match.index} className="rounded-xs bg-accent/15 px-0.5 text-ink">
-        {match[1]}
-      </mark>,
+      hidden ? (
+        <span key={match.index} className="rounded-xs bg-paper-2 px-0.5 text-ink-muted">
+          […]
+        </span>
+      ) : (
+        <mark key={match.index} className="rounded-xs bg-accent/15 px-0.5 text-ink">
+          {match[1]}
+        </mark>
+      ),
     );
     last = match.index + match[0].length;
   }

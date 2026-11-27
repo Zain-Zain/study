@@ -213,3 +213,52 @@ export interface AnswerResult {
   explanation: string;
   source_slides: number[];
 }
+
+export interface StudyCard extends Card {
+  deck_name: string;
+  previews: Record<string, number>;
+  is_new: boolean;
+}
+
+export interface StudyQueue {
+  cards: StudyCard[];
+  due_count: number;
+  new_count: number;
+  new_limit: number;
+  new_done_today: number;
+}
+
+export interface ReviewResult {
+  review_id: number;
+  card_id: number;
+  rating: number;
+  interval_days: number;
+  due_at: string;
+  easiness: number;
+  repetitions: number;
+}
+
+export interface DashboardDeck {
+  id: number;
+  name: string;
+  subject_id: number;
+  subject_name: string;
+  due_count: number;
+  new_count: number;
+  approved_count: number;
+  draft_count: number;
+}
+
+export interface Dashboard {
+  due_count: number;
+  new_count: number;
+  reviewed_today: number;
+  streak_days: number;
+  activity: { date: string; reviews: number }[];
+  decks: DashboardDeck[];
+  retention_30d: number | null;
+}
+
+export interface StudySettings {
+  new_cards_per_day: number;
+}
