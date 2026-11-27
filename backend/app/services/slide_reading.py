@@ -212,7 +212,6 @@ def start_reading(
     busy = db.scalars(
         select(Job.id).where(
             Job.lecture_id == lecture.id,
-            Job.type == READ_JOB,
             Job.status.in_(("queued", "running")),
         )
     ).first()

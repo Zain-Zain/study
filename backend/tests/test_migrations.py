@@ -114,3 +114,47 @@ def test_migration_0004_cost_estimated(tmp_path):
     assert len(rows) == 1
     assert float(rows[0][0]) == 0.5
     assert not rows[0][1]
+
+
+def test_migration_0004_tables_roundtrip(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+
+    from app.db import BACKEND_DIR
+
+    url = f"sqlite:///{tmp_path}/m.db"
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "0003")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        _seed_lecture_tree(conn)
+    new_tables = {"decks", "cards", "quizzes", "quiz_questions", "quiz_attempts",
+                  "lecture_summaries"}
+
+    def tables():
+        with engine.connect() as conn:
+            return {r[0] for r in conn.execute(text("SELECT name FROM sqlite_master"))}
+
+    command.upgrade(cfg, "head")
+    assert new_tables <= tables()
+    command.downgrade(cfg, "0003")
+    assert not (new_tables & tables())
+    with engine.connect() as conn:
+        cols = [r[1] for r in conn.execute(text("PRAGMA table_info(ai_usage)"))]
+    assert "cost_estimated" not in cols
+    command.upgrade(cfg, "head")
+    with engine.begin() as conn:
+        conn.execute(text("INSERT INTO decks (id, user_id, subject_id, name, name_key)"
+                          " VALUES (1, 1, 1, 'D', 'd')"))
+        conn.execute(text(
+            "INSERT INTO cards (user_id, deck_id, lecture_id, type, front, back, status, origin,"
+            " support) VALUES (1, 1, 1, 'qa', 'q', 'a', 'draft', 'ai', 'weak')"))
+        assert conn.execute(text("PRAGMA foreign_key_check")).all() == []
+        conn.execute(text("DELETE FROM lectures WHERE id = 1"))
+        assert conn.execute(text("SELECT lecture_id FROM cards")).scalar_one() is None
+        with pytest.raises(IntegrityError):
+            conn.execute(text("INSERT INTO decks (user_id, subject_id, name, name_key)"
+                              " VALUES (1, 1, 'D2', 'd')"))
+    engine.dispose()

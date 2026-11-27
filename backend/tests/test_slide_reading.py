@@ -264,3 +264,15 @@ def test_estimate_includes_measured_overhead(tmp_path):
         + pricing.text_tokens(SLIDE_VISION_SYSTEM + "abc")
         + 450
     )
+
+
+def test_start_reading_blocked_by_any_active_job(factory, keyed):
+    fake = FakeAnthropic()
+    lecture_id, service = setup(factory, keyed, fake)
+    with factory() as db:
+        user = ensure_local_user(db, keyed.user_monthly_budget_usd)
+        db.add(Job(user_id=user.id, type="generate_cards", status="running", lecture_id=lecture_id))
+        db.commit()
+    with pytest.raises(AppError) as exc:
+        start(factory, keyed, service, lecture_id)
+    assert exc.value.code == "job_running"
