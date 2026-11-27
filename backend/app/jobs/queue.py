@@ -6,18 +6,22 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings
 from app.db import utcnow
-from app.jobs.errors import READ_ERROR, error_text
+from app.jobs.errors import READ_ERROR, JobStopped, error_text
 from app.models import Job, Lecture
+
+__all__ = [
+    "JobStopped",
+    "claim_next_job",
+    "enqueue_job",
+    "recover_interrupted_jobs",
+    "run_pending_jobs",
+]
 
 logger = logging.getLogger(__name__)
 
 INTERRUPTED_MESSAGE = (
     "Processing was interrupted too many times. Delete the lecture and upload it again."
 )
-
-
-class JobStopped(Exception):
-    """Raised by a handler that stopped early because the worker is shutting down."""
 
 
 def enqueue_job(
@@ -100,6 +104,8 @@ def run_pending_jobs(
     settings: Settings,
     should_stop: Callable[[], bool] = lambda: False,
 ) -> int:
+    from app.jobs.registry import HANDLERS  # deferred: handlers import this module
+
     ran = 0
     while not should_stop():
         with session_factory() as db:
@@ -119,10 +125,3 @@ def run_pending_jobs(
                 logger.exception("job %s failed", job_id)
                 _fail_job(db, job_id, error_text(exc))
     return ran
-
-
-from app.services.lecture_processing import process_lecture
-
-HANDLERS: dict[str, Callable[[Session, Settings, Job, Callable[[], bool]], None]] = {
-    "extract_lecture": process_lecture,
-}

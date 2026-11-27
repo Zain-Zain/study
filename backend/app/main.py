@@ -14,6 +14,7 @@ from app.core.upload_limit import UploadSizeLimitMiddleware
 from app.db import make_engine, run_migrations
 from app.jobs.queue import recover_interrupted_jobs
 from app.jobs.worker import JobWorker
+from app.services.slide_reading import set_ai_service
 from app.services.users import ensure_local_user
 
 
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.ai = AnthropicService(settings, session_factory)
+    set_ai_service(app.state.ai)
     with session_factory() as db:
         app.state.local_user_id = ensure_local_user(
             db, settings.user_monthly_budget_usd

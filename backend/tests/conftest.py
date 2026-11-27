@@ -53,3 +53,12 @@ def _real_database_untouched():
 def db(factory):
     with factory() as session:
         yield session
+
+
+@pytest.fixture(autouse=True)
+def _reset_ai_service():
+    """The job handler's service is module-level; never let one test leak into the next."""
+    from app.services.slide_reading import set_ai_service
+
+    yield
+    set_ai_service(None)

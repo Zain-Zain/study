@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 LectureTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
@@ -36,6 +37,7 @@ class LectureOut(BaseModel):
     status: str
     error: str | None
     needs_vision_count: int
+    vision_read_count: int
     progress: Progress | None
     created_at: datetime
     updated_at: datetime
@@ -60,7 +62,36 @@ class SlideOut(BaseModel):
     needs_vision: bool
     has_image: bool
     vision_text: str | None
+    vision_description: str | None
+    vision_error: str | None
 
 
 class LectureUpdate(BaseModel):
     title: LectureTitle
+
+
+class ReadingStart(BaseModel):
+    slides: list[int] | None = Field(default=None, max_length=150)
+
+
+class BudgetOut(BaseModel):
+    cap_usd: Decimal
+    spent_usd: Decimal
+    remaining_usd: Decimal
+
+
+class ReadingJobOut(BaseModel):
+    status: str
+    progress: Progress
+    error: str | None
+
+
+class ReadingOut(BaseModel):
+    configured: bool
+    flagged: int
+    read: int
+    unread: int
+    estimated_cost_usd: Decimal
+    worst_case_cost_usd: Decimal
+    budget: BudgetOut
+    job: ReadingJobOut | None

@@ -5,7 +5,7 @@ from typing import TypeVar
 import anthropic
 from pydantic import BaseModel, ValidationError
 from sqlalchemy import event
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.ai import pricing
@@ -94,24 +94,32 @@ class AnthropicService:
             request_id,
         )
         log.info(line)
-        try:
-            with self._session_factory() as session:
-                record_usage(
-                    session,
-                    user_id=user.id,
-                    lecture_id=lecture_id,
-                    operation=operation,
-                    model=self._settings.anthropic_model,
-                    usage=usage,
-                    latency_ms=latency_ms,
-                    status=status,
-                    error_code=error_code,
-                    request_id=request_id,
-                )
-                session.commit()
-        except SQLAlchemyError as exc:
-            log.error("ai usage NOT recorded (%s): %s", type(exc).__name__, line)
-            raise AiUnavailable() from exc
+        # The lecture may have been deleted while the call was in flight; the money
+        # record must survive that, so fall back to a row without a lecture.
+        for target in (lecture_id, None) if lecture_id is not None else (None,):
+            try:
+                with self._session_factory() as session:
+                    record_usage(
+                        session,
+                        user_id=user.id,
+                        lecture_id=target,
+                        operation=operation,
+                        model=self._settings.anthropic_model,
+                        usage=usage,
+                        latency_ms=latency_ms,
+                        status=status,
+                        error_code=error_code,
+                        request_id=request_id,
+                    )
+                    session.commit()
+                return
+            except IntegrityError:
+                if target is None:
+                    log.error("ai usage NOT recorded (IntegrityError): %s", line)
+                    raise AiUnavailable() from None
+            except SQLAlchemyError as exc:
+                log.error("ai usage NOT recorded (%s): %s", type(exc).__name__, line)
+                raise AiUnavailable() from exc
 
     def parse(
         self,

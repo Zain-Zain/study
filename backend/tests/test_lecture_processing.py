@@ -3,7 +3,8 @@ from pathlib import Path
 from sqlalchemy import func, select
 
 from app.jobs.errors import READ_ERROR
-from app.jobs.queue import HANDLERS, run_pending_jobs
+from app.jobs.queue import run_pending_jobs
+from app.jobs.registry import HANDLERS
 from app.models import Lecture, Slide
 from app.services import lecture_processing
 from app.services.storage import lecture_dir, slides_dir, source_path

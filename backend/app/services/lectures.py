@@ -41,6 +41,7 @@ def to_out(db: Session, lectures: list[Lecture]) -> list[LectureOut]:
     """Build LectureOut rows with two grouped queries instead of two per lecture."""
     ids = [lecture.id for lecture in lectures]
     vision = {}
+    read: dict[int, int] = {}
     progress: dict[int, Progress] = {}
     if ids:
         vision = {
@@ -48,6 +49,14 @@ def to_out(db: Session, lectures: list[Lecture]) -> list[LectureOut]:
             for lecture_id, count in db.execute(
                 select(Slide.lecture_id, func.count())
                 .where(Slide.lecture_id.in_(ids), Slide.needs_vision.is_(True))
+                .group_by(Slide.lecture_id)
+            )
+        }
+        read = {
+            lecture_id: count
+            for lecture_id, count in db.execute(
+                select(Slide.lecture_id, func.count())
+                .where(Slide.lecture_id.in_(ids), Slide.vision_text.is_not(None))
                 .group_by(Slide.lecture_id)
             )
         }
@@ -63,12 +72,19 @@ def to_out(db: Session, lectures: list[Lecture]) -> list[LectureOut]:
                     done=job.progress_done, total=job.progress_total
                 )
     return [
-        _build(lecture, vision.get(lecture.id, 0), progress.get(lecture.id))
+        _build(
+            lecture,
+            vision.get(lecture.id, 0),
+            read.get(lecture.id, 0),
+            progress.get(lecture.id),
+        )
         for lecture in lectures
     ]
 
 
-def _build(lecture: Lecture, needs_vision: int, progress: Progress | None) -> LectureOut:
+def _build(
+    lecture: Lecture, needs_vision: int, vision_read: int, progress: Progress | None
+) -> LectureOut:
     return LectureOut(
         id=lecture.id,
         subject_id=lecture.subject_id,
@@ -79,6 +95,7 @@ def _build(lecture: Lecture, needs_vision: int, progress: Progress | None) -> Le
         status=lecture.status,
         error=lecture.error,
         needs_vision_count=needs_vision,
+        vision_read_count=vision_read,
         progress=progress,
         created_at=lecture.created_at,
         updated_at=lecture.updated_at,

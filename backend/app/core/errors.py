@@ -11,8 +11,15 @@ logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
-    def __init__(self, status_code: int, code: str, message: str):
+    def __init__(
+        self,
+        status_code: int,
+        code: str,
+        message: str,
+        fields: dict[str, str] | None = None,
+    ):
         super().__init__(message)
+        self.fields = fields
         self.status_code = status_code
         self.code = code
         self.message = message
@@ -33,7 +40,10 @@ def _body(code: str, message: str, **extra) -> dict:
 def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(AppError)
     async def _app_error(request: Request, exc: AppError):
-        return JSONResponse(_body(exc.code, exc.message), status_code=exc.status_code)
+        return JSONResponse(
+            _body(exc.code, exc.message, **({"fields": exc.fields} if exc.fields else {})),
+            status_code=exc.status_code,
+        )
 
     @app.exception_handler(AiError)
     async def _ai_error(request: Request, exc: AiError):

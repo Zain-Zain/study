@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import Settings
 from app.db import utcnow
-from app.jobs.errors import READ_ERROR, error_text
+from app.jobs.errors import READ_ERROR, JobStopped, error_text
 from app.models import Job, Lecture, Slide
 from app.pdf.extract import extract_pages
 from app.pdf.render import render_pages
@@ -32,9 +32,6 @@ def _warning(code: str, number: int | None, message: str) -> dict:
 def process_lecture(
     db: Session, settings: Settings, job: Job, should_stop: Callable[[], bool]
 ) -> None:
-    # Deferred import avoids a cycle with app.jobs.queue.
-    from app.jobs.queue import JobStopped
-
     lecture = db.get(Lecture, job.lecture_id) if job.lecture_id else None
     if lecture is None:
         return

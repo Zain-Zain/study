@@ -33,7 +33,8 @@ def error_body(kind: str, message: str = "boom") -> dict:
 class FakeAnthropic:
     """Queues responses for an httpx2.MockTransport and records what was sent."""
 
-    def __init__(self, *queued):
+    def __init__(self, *queued, hook=None):
+        self.hook = hook  # called with the request body before each response
         self.queue = list(queued) or [fixture_response()]
         self.requests: list[dict] = []
         self.calls = 0
@@ -41,6 +42,8 @@ class FakeAnthropic:
     def handler(self, request: httpx2.Request) -> httpx2.Response:
         self.calls += 1
         self.requests.append(json.loads(request.content))
+        if self.hook is not None:
+            self.hook(self.requests[-1])
         item = self.queue.pop(0) if len(self.queue) > 1 else self.queue[0]
         if isinstance(item, Exception):
             raise item
