@@ -23,6 +23,10 @@ INTERRUPTED_MESSAGE = (
     "Processing was interrupted too many times. Delete the lecture and upload it again."
 )
 
+READING_INTERRUPTED_MESSAGE = (
+    "Reading was interrupted too many times. Start it again to read the remaining slides."
+)
+
 
 def enqueue_job(
     db: Session, *, user_id: int, type: str, lecture_id: int | None, payload: dict
@@ -62,12 +66,16 @@ def recover_interrupted_jobs(db: Session, max_attempts: int = 3) -> int:
     for job in jobs:
         if job.attempts >= max_attempts:
             job.status = "failed"
-            job.error = INTERRUPTED_MESSAGE
             job.finished_at = utcnow()
-            lecture = db.get(Lecture, job.lecture_id) if job.lecture_id else None
-            if lecture is not None:
-                lecture.status = "failed"
-                lecture.error = INTERRUPTED_MESSAGE
+            if job.type == "extract_lecture":
+                job.error = INTERRUPTED_MESSAGE
+                lecture = db.get(Lecture, job.lecture_id) if job.lecture_id else None
+                if lecture is not None:
+                    lecture.status = "failed"
+                    lecture.error = INTERRUPTED_MESSAGE
+            else:
+                # Other jobs (slide reading) never change the lecture's status.
+                job.error = READING_INTERRUPTED_MESSAGE
         else:
             job.status = "queued"
     db.commit()

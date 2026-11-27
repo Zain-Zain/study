@@ -108,3 +108,44 @@ def test_worker_stops_promptly_and_notify_is_thread_safe(factory, settings):
         return time.monotonic() - started
 
     assert asyncio.run(scenario()) < 2
+
+
+def _running_reading_job(factory, settings, attempts):
+    from tests.reading_seed import seed_ready_lecture
+
+    lecture_id = seed_ready_lecture(factory, settings)
+    with factory() as db:
+        job = Job(
+            user_id=db.get(Lecture, lecture_id).user_id,
+            type="read_slides",
+            status="running",
+            lecture_id=lecture_id,
+            payload={"slides": [1, 2, 3]},
+            attempts=attempts,
+        )
+        db.add(job)
+        db.commit()
+        return lecture_id, job.id
+
+
+def test_reading_job_past_cap_fails_without_touching_lecture(factory, settings):
+    lecture_id, job_id = _running_reading_job(factory, settings, 3)
+    with factory() as db:
+        assert recover_interrupted_jobs(db) == 1
+    with factory() as db:
+        lecture, job = db.get(Lecture, lecture_id), db.get(Job, job_id)
+        assert (lecture.status, lecture.error) == ("ready", None)
+        assert job.status == "failed"
+        assert job.error == (
+            "Reading was interrupted too many times. "
+            "Start it again to read the remaining slides."
+        )
+
+
+def test_reading_job_below_cap_is_requeued(factory, settings):
+    lecture_id, job_id = _running_reading_job(factory, settings, 1)
+    with factory() as db:
+        assert recover_interrupted_jobs(db) == 1
+    with factory() as db:
+        assert db.get(Job, job_id).status == "queued"
+        assert db.get(Lecture, lecture_id).status == "ready"
