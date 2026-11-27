@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, LargeBinary, Text, UniqueConstraint
+from sqlalchemy import ForeignKey, Index, LargeBinary, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -7,7 +7,8 @@ from app.db import Base
 class Chunk(Base):
     __tablename__ = "chunks"
     __table_args__ = (
-        UniqueConstraint("lecture_id", "slide_number", "position", name="uq_chunks_lecture_slide_position"),
+        Index("uq_chunks_lecture_slide_position", "lecture_id", "slide_number", "position",
+              unique=True),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

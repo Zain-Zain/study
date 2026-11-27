@@ -256,3 +256,40 @@ def test_migration_0006_keeps_rows_and_roundtrips(tmp_path):
     assert not {n for n in names if n.startswith("chunks_fts")}
     command.upgrade(cfg, "head")
     engine.dispose()
+
+
+def test_0007_dedupes_chunks_and_adds_unique_index(tmp_path):
+    from alembic import command
+    from alembic.config import Config
+
+    from app.db import BACKEND_DIR
+
+    url = f"sqlite:///{tmp_path}/m.db"
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "0006")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        _seed_lecture_tree(conn)
+        for t in ("a", "a2", "b"):
+            conn.execute(text(
+                "INSERT INTO chunks (user_id, lecture_id, slide_number, position, text)"
+                f" VALUES (1, 1, 1, {1 if t == 'b' else 0}, '{t}')"
+            ))
+    command.upgrade(cfg, "0007")
+    with engine.connect() as conn:
+        assert [r[0] for r in conn.execute(text("SELECT text FROM chunks ORDER BY id"))] == ["a", "b"]
+        assert conn.execute(text("SELECT COUNT(*) FROM slides")).scalar_one() == 1
+        assert conn.execute(text(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name='uq_chunks_lecture_slide_position'"
+        )).scalar_one() == 1
+        assert conn.execute(text(
+            "SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH 'a2'")).scalar_one() == 0
+    command.downgrade(cfg, "0006")
+    with engine.connect() as conn:
+        assert conn.execute(text(
+            "SELECT COUNT(*) FROM sqlite_master WHERE name='uq_chunks_lecture_slide_position'"
+        )).scalar_one() == 0
+        assert conn.execute(text("SELECT COUNT(*) FROM chunks")).scalar_one() == 2
+    engine.dispose()
