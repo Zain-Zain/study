@@ -108,4 +108,16 @@ describe("UsagePage", () => {
     expect(fetchMock.mock.calls.some(([url]) => /month=\d{4}-\d{2}/.test(url))).toBe(true);
     expect(screen.getByRole("button", { name: "Next month" })).toBeEnabled();
   });
+
+  it("names the month instead of saying this month for a past month", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText(/this month$/);
+    await user.click(screen.getByRole("button", { name: "Previous month" }));
+    const now = new Date();
+    const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+    const label = prev.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+    expect(await screen.findByText(`Spent $0.018 of $5.00 in ${label}`)).toBeInTheDocument();
+    expect(screen.queryByText(/this month/)).not.toBeInTheDocument();
+  });
 });

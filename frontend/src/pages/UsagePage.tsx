@@ -32,7 +32,7 @@ const th = "px-4 py-2 text-left font-medium text-ink-muted";
 const thNum = "px-4 py-2 text-right font-medium text-ink-muted";
 const tdNum = "px-4 py-2 text-right font-mono text-xs";
 
-function Budget({ usage }: { usage: Usage }) {
+function Budget({ usage, month }: { usage: Usage; month: string }) {
   const { app_cap_usd, app_spent_usd, user_cap_usd, user_spent_usd } = usage.budget;
   const cap = Number(app_cap_usd);
   const spent = Number(app_spent_usd);
@@ -40,7 +40,7 @@ function Budget({ usage }: { usage: Usage }) {
   const text = `${formatUsd(app_spent_usd)} of ${formatUsd(app_cap_usd)}`;
   return (
     <div className="mb-6">
-      <p className="text-sm">Spent {text} this month</p>
+      <p className="text-sm">Spent {text} {month === currentMonth() ? "this month" : `in ${monthLabel(month)}`}</p>
       <div
         role="meter"
         aria-label="Monthly AI budget"
@@ -167,7 +167,7 @@ export default function UsagePage() {
       {usage.isError ? <ErrorNotice error={usage.error} /> : null}
       {usage.data ? (
         <>
-          <Budget usage={usage.data} />
+          <Budget usage={usage.data} month={month} />
           {usage.data.totals.calls === 0 ? (
             <EmptyState title={`No AI calls in ${monthLabel(month)}.`} />
           ) : (
