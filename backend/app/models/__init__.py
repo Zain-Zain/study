@@ -1,5 +1,7 @@
 from app.models.ai_usage import AiUsage
 from app.models.card import Card
+from app.models.chunk import Chunk
+from app.models.conversation import Conversation, Message
 from app.models.deck import Deck
 from app.models.generation_cache import GenerationCache
 from app.models.job import Job
@@ -14,11 +16,14 @@ from app.models.user import User
 __all__ = [
     "AiUsage",
     "Card",
+    "Chunk",
+    "Conversation",
     "Deck",
     "GenerationCache",
     "Job",
     "Lecture",
     "LectureSummary",
+    "Message",
     "Quiz",
     "QuizAttempt",
     "QuizQuestion",

@@ -11,6 +11,7 @@ from app.jobs.errors import READ_ERROR, JobStopped, error_text
 from app.models import Job, Lecture, Slide
 from app.pdf.extract import extract_pages
 from app.pdf.render import render_pages
+from app.retrieval.index import reindex_lecture
 from app.services.slide_reading import reading_cache_key
 from app.services.storage import (
     lecture_dir,
@@ -137,6 +138,11 @@ def process_lecture(
         job.status = "done"
         job.finished_at = utcnow()
         db.commit()
+        try:
+            reindex_lecture(db, lecture_id)
+        except Exception:  # search is optional; never fail the job over it
+            db.rollback()
+            logger.exception("indexing lecture %s failed", lecture_id)
     except JobStopped:
         raise
     except Exception as exc:

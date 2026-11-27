@@ -90,3 +90,26 @@ def _no_real_anthropic_client(request, monkeypatch):
         return real_get_client(self)
 
     monkeypatch.setattr(AnthropicService, "_get_client", guarded)
+
+
+def _fake_embed(texts):
+    """Deterministic bag-of-words vectors; the real model is never loaded in tests."""
+    import re
+    import zlib
+
+    out = []
+    for t in texts:
+        v = [0.0] * 64
+        for w in re.findall(r"[a-z0-9]+", t.lower()):
+            v[zlib.crc32(w.encode()) % 64] += 1.0
+        out.append(v)
+    return out
+
+
+@pytest.fixture(autouse=True)
+def _fake_embedder():
+    from app.retrieval.embed import set_embedder
+
+    set_embedder(_fake_embed)
+    yield
+    set_embedder(None)

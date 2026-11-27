@@ -12,7 +12,9 @@ def test_models_match_migrations(tmp_path):
     run_migrations(url)
     engine = make_engine(url)
     with engine.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+        # chunks_fts and its shadow tables are raw FTS5, not mapped models
+        opts = {"include_name": lambda name, type_, _: not (name or "").startswith("chunks_fts")}
+        diff = compare_metadata(MigrationContext.configure(conn, opts=opts), Base.metadata)
     engine.dispose()
     assert diff == []
 
@@ -225,4 +227,32 @@ def test_deleting_card_deletes_its_reviews(tmp_path):
         assert conn.execute(text("SELECT COUNT(*) FROM reviews")).scalar_one() == 1
         conn.execute(text("DELETE FROM cards WHERE id = 1"))
         assert conn.execute(text("SELECT COUNT(*) FROM reviews")).scalar_one() == 0
+    engine.dispose()
+
+
+def test_migration_0006_keeps_rows_and_roundtrips(tmp_path):
+    from alembic import command
+
+    url = f"sqlite:///{tmp_path}/m.db"
+    cfg = _alembic_cfg(url)
+    command.upgrade(cfg, "0005")
+    engine = make_engine(url)
+    with engine.begin() as conn:
+        _seed_lecture_tree(conn)
+    command.upgrade(cfg, "head")
+    with engine.begin() as conn:
+        assert conn.execute(text("SELECT COUNT(*) FROM slides")).scalar_one() == 1
+        assert conn.execute(text("SELECT COUNT(*) FROM lectures")).scalar_one() == 1
+        conn.execute(text(
+            "INSERT INTO chunks (user_id, lecture_id, slide_number, position, text)"
+            " VALUES (1, 1, 1, 0, 'gradient descent')"))
+        hit = "SELECT COUNT(*) FROM chunks_fts WHERE chunks_fts MATCH 'gradient'"
+        assert conn.execute(text(hit)).scalar_one() == 1
+    command.downgrade(cfg, "0005")
+    with engine.connect() as conn:
+        names = {r[0] for r in conn.execute(text("SELECT name FROM sqlite_master"))}
+        assert conn.execute(text("SELECT COUNT(*) FROM slides")).scalar_one() == 1
+    assert not {"chunks", "chunks_fts", "conversations", "messages"} & names
+    assert not {n for n in names if n.startswith("chunks_fts")}
+    command.upgrade(cfg, "head")
     engine.dispose()

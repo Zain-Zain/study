@@ -34,6 +34,7 @@ from app.db import utcnow
 from app.jobs.errors import JobStopped
 from app.jobs.queue import enqueue_job
 from app.models import Job, Lecture, Slide, User
+from app.retrieval.index import reindex_lecture
 from app.schemas.lecture import BudgetOut, Progress, ReadingJobOut, ReadingOut
 from app.services.storage import lecture_dir, slide_image_path
 from app.services.usage import (
@@ -360,3 +361,8 @@ def read_slides(
                 return
 
     _end_job(db, job_id, "done")
+    try:
+        reindex_lecture(db, lecture_id)
+    except Exception:  # search is optional; never fail the job over it
+        db.rollback()
+        logger.exception("indexing lecture %s failed", lecture_id)

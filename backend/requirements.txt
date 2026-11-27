@@ -9,3 +9,4 @@ pillow==13.0.0
 python-multipart==0.0.34
 anthropic==2.14.0
 httpx2==2.16.2
+fastembed==0.9.1
