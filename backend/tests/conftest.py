@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -62,3 +63,30 @@ def _reset_ai_service():
 
     yield
     set_ai_service(None)
+
+
+def pytest_collection_modifyitems(config, items):
+    """Live tests spend real credit, so they only run when asked for by name."""
+    if os.environ.get("LECTURE_STUDY_LIVE") == "1":
+        return
+    skip = pytest.mark.skip(reason="set LECTURE_STUDY_LIVE=1 and run with -m live")
+    for item in items:
+        if item.get_closest_marker("live"):
+            item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_anthropic_client(request, monkeypatch):
+    """A normal test may only talk to a mock transport, never build a real client."""
+    if request.node.get_closest_marker("live"):
+        return
+    from app.ai.service import AnthropicService
+
+    real_get_client = AnthropicService._get_client
+
+    def guarded(self):
+        if self._client is None and self._http_client is None:
+            raise RuntimeError("test tried to build a real Anthropic client")
+        return real_get_client(self)
+
+    monkeypatch.setattr(AnthropicService, "_get_client", guarded)

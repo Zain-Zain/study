@@ -19,10 +19,7 @@ if not LINEAR.exists():
     pytest.skip("private lecture PDFs not present", allow_module_level=True)
 
 
-def test_live_reading_two_slides_then_cache(tmp_path, request):
-    # `-m real_pdf` replaces the default `not live`, so only run when live was asked for
-    if "live" not in (request.config.getoption("markexpr") or ""):
-        pytest.skip("spends real credit; run with -m live")
+def test_live_reading_two_slides_then_cache(tmp_path):
     real = Settings()  # reads backend/.env; the key is never printed
     if real.anthropic_api_key is None:
         pytest.skip("no ANTHROPIC_API_KEY in backend/.env")

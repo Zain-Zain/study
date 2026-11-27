@@ -88,7 +88,7 @@ npm run build
 
 some tests run on two of my actual lecture pdfs. those arent in the repo (not mine to share), drop them in `backend/tests/fixtures/private/` and run `.venv/bin/pytest -m real_pdf -v`. they skip if the files arent there
 
-`.venv/bin/pytest -m live` runs the tests that call the real api. needs the key in `backend/.env`, skips without it. it spends a tiny bit of real credit, under a cent. never runs by default. `-m "live and real_pdf"` reads two slides of the linear regression lecture end to end.
+`LECTURE_STUDY_LIVE=1 .venv/bin/pytest -m live` runs the tests that call the real api. needs the key in `backend/.env`, skips without it. it spends a tiny bit of real credit, under a cent. never runs by default, and without `LECTURE_STUDY_LIVE=1` they skip even if you pass `-m live` or some other `-m`. `LECTURE_STUDY_LIVE=1 .venv/bin/pytest -m "live and real_pdf"` reads two slides of the linear regression lecture end to end.
 
 api docs at http://127.0.0.1:8000/docs when the backend is up
 
