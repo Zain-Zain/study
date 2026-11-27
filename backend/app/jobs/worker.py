@@ -36,17 +36,20 @@ class JobWorker:
         except RuntimeError:  # loop already closed
             pass
 
-    async def stop(self, timeout: float = 10) -> None:
+    async def stop(self, timeout: float = 10) -> bool:
+        """Stop the loop; False if a job was still running when the timeout hit."""
         self._stopping.set()
         if self._wake is not None:
             self._wake.set()
         task, self._task = self._task, None
         if task is None:
-            return
+            return True
         try:
             await asyncio.wait_for(task, timeout)
         except TimeoutError:
             logger.warning("job worker did not stop within %ss", timeout)
+            return False
+        return True
 
     async def _run(self) -> None:
         assert self._wake is not None

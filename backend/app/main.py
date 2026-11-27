@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -16,6 +17,8 @@ from app.db import make_engine, run_migrations
 from app.jobs.queue import recover_interrupted_jobs
 from app.jobs.worker import JobWorker
 from app.services.users import ensure_local_user
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -44,9 +47,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         yield
     finally:
+        stopped = True
         if worker is not None:
-            await worker.stop()
-        app.state.ai.close()
+            stopped = await worker.stop()
+        if stopped:
+            app.state.ai.close()
+        else:
+            logger.warning("job worker still running; leaving the AI client open")
         engine.dispose()
 
 

@@ -106,3 +106,26 @@ def test_start_and_stop_emit_no_runtime_warning(factory, settings):
         gc.collect()
     with factory() as db:
         assert db.scalars(select(Job)).all() == []
+
+
+def test_stop_reports_whether_it_finished(factory, settings, monkeypatch):
+    import threading
+
+    release = threading.Event()
+
+    def slow(*args, **kwargs):
+        release.wait(5)
+        return 0
+
+    monkeypatch.setattr("app.jobs.worker.run_pending_jobs", slow)
+
+    async def scenario() -> tuple[bool, bool]:
+        worker = JobWorker(factory, settings)
+        worker.start()
+        await asyncio.sleep(0.1)
+        timed_out = await worker.stop(timeout=0.2)
+        release.set()
+        idle = JobWorker(factory, settings)
+        return timed_out, await idle.stop()
+
+    assert asyncio.run(scenario()) == (False, True)

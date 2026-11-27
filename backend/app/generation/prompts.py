@@ -57,7 +57,7 @@ def system_blocks(group: SlideGroup) -> list[dict]:
     slides = "\n".join(f'<slide n="{n}">\n{text}\n</slide>' for n, text in group.slides)
     return [
         {"type": "text", "text": GROUNDING_SYSTEM},
-        {"type": "text", "text": slides, "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": slides},
     ]
 
 

@@ -23,6 +23,11 @@ INTERRUPTED_MESSAGE = (
     "Processing was interrupted too many times. Delete the lecture and upload it again."
 )
 
+GENERATION_INTERRUPTED_MESSAGE = (
+    "Generating was interrupted too many times. "
+    "Start it again; finished parts are reused at no cost."
+)
+
 READING_INTERRUPTED_MESSAGE = (
     "Reading was interrupted too many times. Start it again to read the remaining slides."
 )
@@ -74,8 +79,12 @@ def recover_interrupted_jobs(db: Session, max_attempts: int = 3) -> int:
                     lecture.status = "failed"
                     lecture.error = INTERRUPTED_MESSAGE
             else:
-                # Other jobs (slide reading) never change the lecture's status.
-                job.error = READING_INTERRUPTED_MESSAGE
+                # Other jobs (reading, generating) never change the lecture's status.
+                job.error = (
+                    GENERATION_INTERRUPTED_MESSAGE
+                    if job.type.startswith("generate_")
+                    else READING_INTERRUPTED_MESSAGE
+                )
         else:
             job.status = "queued"
     db.commit()

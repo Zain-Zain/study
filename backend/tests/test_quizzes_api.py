@@ -33,6 +33,16 @@ def quiz(api):
     return api.get(f"/api/quizzes?lecture_id={lecture_id}").json()[0]
 
 
+def correct_of(api, question_id: int) -> int:
+    """The stored correct index; options are shuffled when saved, so read it back."""
+    with api.app.state.session_factory() as db:
+        return db.get(QuizQuestion, question_id).correct_index
+
+
+def wrong_of(api, question_id: int) -> int:
+    return (correct_of(api, question_id) + 1) % 4
+
+
 def test_get_quiz_hides_answers(api, quiz):
     body = api.get(f"/api/quizzes/{quiz['id']}").json()
     assert body["title"] == "Lecture quiz 1"
@@ -47,19 +57,21 @@ def test_get_quiz_hides_answers(api, quiz):
 def test_answer_endpoint_scores_and_stores_attempt(api, quiz):
     questions = api.get(f"/api/quizzes/{quiz['id']}").json()["questions"]
     base = f"/api/quizzes/{quiz['id']}/questions"
-    r = api.post(f"{base}/{questions[0]['id']}/answer", json={"chosen_index": 0})
+    c0 = correct_of(api, questions[0]["id"])
+    r = api.post(f"{base}/{questions[0]['id']}/answer", json={"chosen_index": c0})
     assert r.status_code == 200
     assert r.json() == {
         "correct": True,
-        "correct_index": 0,
+        "correct_index": c0,
         "explanation": "Concept1 explains topic1 with gradient descent.",
         "source_slides": [1],
     }
-    r = api.post(f"{base}/{questions[1]['id']}/answer", json={"chosen_index": 2})
+    w1 = wrong_of(api, questions[1]["id"])
+    r = api.post(f"{base}/{questions[1]['id']}/answer", json={"chosen_index": w1})
     assert r.json()["correct"] is False
     with api.app.state.session_factory() as db:
         attempts = db.query(QuizAttempt).order_by(QuizAttempt.id).all()
-        assert [(a.chosen_index, a.correct) for a in attempts] == [(0, True), (2, False)]
+        assert [(a.chosen_index, a.correct) for a in attempts] == [(c0, True), (w1, False)]
 
 
 def test_answer_validation_and_404s(api, quiz):
@@ -93,20 +105,22 @@ def test_last_score_counts_latest_attempts(api, quiz):
     questions = api.get(f"/api/quizzes/{quiz['id']}").json()["questions"]
     base = f"/api/quizzes/{quiz['id']}/questions"
 
-    def answer(i, choice):
-        api.post(f"{base}/{questions[i]['id']}/answer", json={"chosen_index": choice})
+    def answer(i, right):
+        qid = questions[i]["id"]
+        choice = correct_of(api, qid) if right else wrong_of(api, qid)
+        api.post(f"{base}/{qid}/answer", json={"chosen_index": choice})
 
     def score():
         return api.get(f"/api/quizzes?lecture_id={quiz['lecture_id']}").json()[0]["last_score"]
 
-    answer(0, 0)
-    answer(1, 1)
+    answer(0, True)
+    answer(1, False)
     assert score() is None  # question 3 has no attempt yet
-    answer(2, 2)
+    answer(2, False)
     assert score() == {"correct": 1, "total": 3}
-    answer(1, 0)  # retry: the latest attempt counts
+    answer(1, True)  # retry: the latest attempt counts
     assert score() == {"correct": 2, "total": 3}
-    answer(0, 3)
+    answer(0, False)
     assert score() == {"correct": 1, "total": 3}
 
 

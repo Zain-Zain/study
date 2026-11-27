@@ -102,7 +102,7 @@ def test_patch_keeps_status_and_origin(client, factory):
     r = client.patch(f"/api/cards/{card['id']}", json={"front": "New front", "back": "New back"})
     out = r.json()
     assert out["front"] == "New front" and out["back"] == "New back"
-    assert out["status"] == "draft" and out["origin"] == "ai" and out["support"] == "weak"
+    assert out["status"] == "draft" and out["origin"] == "ai" and out["support"] == "supported"
     assert out["lecture_title"] == "Lecture one"
     r = client.patch(f"/api/cards/{card['id']}", json={"status": "rejected"})
     assert r.json()["status"] == "rejected"
@@ -213,3 +213,57 @@ def test_quiz_and_summary_deleted_with_lecture(client, factory):
     with factory() as db:
         for model in (Quiz, QuizQuestion, LectureSummary):
             assert db.scalar(select(func.count()).select_from(model)) == 0
+
+
+def test_cloze_c2_accepted_and_normalised_for_user_cards(client):
+    did = setup_deck(client)
+    r = add_card(client, did, type="cloze", front="A {{c1::cell}} has a {{c2::nucleus}} inside", back="")
+    assert r.status_code == 201
+    assert r.json()["front"] == "A {{c1::cell}} has a {{c1::nucleus}} inside"
+    r = client.patch(f"/api/cards/{r.json()['id']}", json={"front": "The {{c2::mitochondria}} makes ATP here"})
+    assert r.status_code == 200
+    assert r.json()["front"] == "The {{c1::mitochondria}} makes ATP here"
+
+
+def test_user_edit_of_ai_card_clears_weak_support(client, factory):
+    did = setup_deck(client)
+    lid = seed_lecture(factory, client)
+    seed_cards(factory, client, did, lid, [("draft", "weak", 1)])
+    cid = client.get(f"/api/decks/{did}/cards").json()[0]["id"]
+    r = client.patch(f"/api/cards/{cid}", json={"status": "approved"})
+    assert r.json()["support"] == "weak"
+    r = client.patch(f"/api/cards/{cid}", json={"back": "fixed answer"})
+    assert r.json()["support"] == "supported"
+
+
+def _other_users_card(client, factory):
+    from app.models import Deck, User
+
+    setup_deck(client)
+    lid = seed_lecture(factory, client)
+    with factory() as db:
+        other = User(email="o@example.com", monthly_budget_usd=1.0)
+        db.add(other)
+        db.flush()
+        subject = Subject(user_id=other.id, name="Theirs", name_key="theirs")
+        db.add(subject)
+        db.flush()
+        deck = Deck(user_id=other.id, subject_id=subject.id, name="x", name_key="x")
+        db.add(deck)
+        db.flush()
+        card = Card(user_id=other.id, deck_id=deck.id, lecture_id=lid, source_slides=[1],
+                    type="qa", front="f", back="b", status="draft", origin="ai",
+                    support="supported")
+        db.add(card)
+        db.commit()
+        return deck.id, card.id
+
+
+def test_other_users_cards_and_decks_are_404(client, factory):
+    deck_id, card_id = _other_users_card(client, factory)
+    assert client.patch(f"/api/cards/{card_id}", json={"status": "approved"}).status_code == 404
+    assert client.delete(f"/api/cards/{card_id}").status_code == 404
+    r = client.post(f"/api/decks/{deck_id}/cards/approve", json={"supported_drafts": True})
+    assert r.status_code == 404
+    with factory() as db:
+        assert db.get(Card, card_id).status == "draft"

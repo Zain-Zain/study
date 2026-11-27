@@ -18,6 +18,7 @@ from app.models import (
     LectureSummary,
     Quiz,
     QuizQuestion,
+    Slide,
 )
 from app.services.generation import start_generation
 from app.services.slide_reading import set_ai_service
@@ -64,9 +65,13 @@ def make_deck(factory, lecture_id, name="Week 1") -> int:
 
 
 def start(factory, keyed, service, lecture_id, kind="cards", params=None, **kw):
-    params = params or {"count": 10, "kinds": "mixed"} if kind == "cards" else params or {}
-    if kind == "quiz":
-        params = params or {"count": 5}
+    if params is None:
+        if kind == "cards":
+            params = {"count": 10, "kinds": "mixed"}
+        elif kind == "quiz":
+            params = {"count": 5}
+        else:
+            params = {}
     with factory() as db:
         user = ensure_local_user(db, keyed.user_monthly_budget_usd)
         lecture = db.get(Lecture, lecture_id)
@@ -121,14 +126,15 @@ def test_cards_job_adds_drafts_with_citations_and_support(factory, keyed):
     assert job.payload["result"] == {
         "added": 3,
         "weak": 1,
-        "dropped": {"citation": 1, "cloze": 0, "duplicate": 0, "shape": 0},
+        "dropped": {"citation": 1, "cloze": 0, "duplicate": 0, "shape": 0, "unsupported": 0},
         "skipped_groups": 0,
         "deck_id": deck_id,
     }
     assert count(factory, AiUsage) == 1
     assert count(factory, GenerationCache) == 1
     request = fake.requests[0]
-    assert request["system"][1]["cache_control"] == {"type": "ephemeral"}
+    assert "cache_control" not in request["system"][1]
+    assert "cache_control" not in request["system"][0]
     assert request["max_tokens"] == 16000
 
 
@@ -456,3 +462,155 @@ def test_job_running_blocks_any_second_job(factory, keyed):
     with pytest.raises(AppError) as exc:
         start(factory, keyed, service, lecture_id, "quiz", {"count": 5})
     assert exc.value.code == "job_running"
+
+
+def test_cache_key_changes_when_slide_text_changes(factory, keyed):
+    from app.services.generation import estimate
+
+    fake = FakeAnthropic(cards_response(card(1)))
+    lecture_id, service = setup(factory, keyed, fake)
+    deck_id = make_deck(factory, lecture_id)
+    start_cards(factory, keyed, service, lecture_id, deck_id)
+    run_pending_jobs(factory, keyed)
+
+    def cached_groups() -> int:
+        with factory() as db:
+            user = ensure_local_user(db, keyed.user_monthly_budget_usd)
+            out = estimate(db, keyed, user, db.get(Lecture, lecture_id), "cards",
+                           {"count": 10, "kinds": "mixed"})
+        return out.cached_groups
+
+    assert cached_groups() == 1
+    with factory() as db:
+        slide = db.scalars(select(Slide).where(Slide.lecture_id == lecture_id,
+                                               Slide.number == 2)).one()
+        slide.vision_text = "text the picture reading found"
+        db.commit()
+    assert cached_groups() == 0
+
+
+def test_weak_quiz_question_dropped_and_counted(factory, keyed):
+    weak = question(2, options=["zebra", "bananas", "weather", "football"],
+                    explanation="giraffe")
+    fake = FakeAnthropic(quiz_response(question(1), weak))
+    lecture_id, service = setup(factory, keyed, fake)
+    job_id = start(factory, keyed, service, lecture_id, "quiz", {"count": 5})
+    run_pending_jobs(factory, keyed)
+    result = job_row(factory, job_id).payload["result"]
+    assert result["added"] == 1 and result["weak"] == 0
+    assert result["dropped"]["unsupported"] == 1
+
+
+def test_quiz_options_shuffled_and_correct_answer_follows(factory, keyed):
+    qs = [question(1, stem=f"Identify topic{i}word{i}alpha{i}?") for i in range(20)]
+    fake = FakeAnthropic(quiz_response(*qs))
+    lecture_id, service = setup(factory, keyed, fake)
+    start(factory, keyed, service, lecture_id, "quiz", {"count": 20})
+    run_pending_jobs(factory, keyed)
+    with factory() as db:
+        rows = list(db.scalars(select(QuizQuestion)))
+        cached = db.scalars(select(GenerationCache)).one().result
+    assert len(rows) == 20
+    assert all(r.options[r.correct_index] == "topic1" for r in rows)
+    assert all(sorted(r.options) == sorted(["topic1", "bananas", "weather", "football"])
+               for r in rows)
+    assert {r.correct_index for r in rows} != {0}
+    assert all(q["correct_index"] == 0 for q in cached["questions"])  # cache keeps raw output
+
+
+def test_shuffle_is_deterministic_per_stem():
+    from app.services.generation import shuffle_options
+
+    opts = ["a", "b", "c", "d"]
+    assert shuffle_options("stem", opts, 2) == shuffle_options("stem", opts, 2)
+    shuffled, idx = shuffle_options("stem", opts, 2)
+    assert shuffled[idx] == "c"
+
+
+def test_cloze_numbering_is_normalised_when_saved(factory, keyed):
+    two = card(2, "cloze", front="Concept2 explains {{c1::topic2}} with {{c2::gradient descent}}")
+    fake = FakeAnthropic(cards_response(two))
+    lecture_id, service = setup(factory, keyed, fake)
+    deck_id = make_deck(factory, lecture_id)
+    start_cards(factory, keyed, service, lecture_id, deck_id)
+    run_pending_jobs(factory, keyed)
+    [saved] = cards_in(factory, deck_id)
+    assert saved.front == "Concept2 explains {{c1::topic2}} with {{c1::gradient descent}}"
+
+
+def test_generation_sends_no_cache_control_and_prices_without_cache_write(factory, keyed):
+    from app.ai import pricing
+    from app.services.generation import PER_CALL_OVERHEAD_TOKENS, TYPICAL_OUTPUT_TOKENS
+
+    assert TYPICAL_OUTPUT_TOKENS == {"cards": 2500, "quiz": 2500, "summary": 4500}
+    fake = FakeAnthropic()
+    lecture_id, _ = setup(factory, keyed, fake)
+    from app.services.generation import estimate
+
+    with factory() as db:
+        user = ensure_local_user(db, keyed.user_monthly_budget_usd)
+        out = estimate(db, keyed, user, db.get(Lecture, lecture_id), "summary", {})
+    assert out.estimated_cost_usd < out.worst_case_cost_usd
+    tokens = pricing.text_tokens("") + PER_CALL_OVERHEAD_TOKENS
+    assert out.estimated_cost_usd > pricing.estimate_usd(MODEL, tokens, 4500)
+
+
+def test_invalid_cache_row_counts_as_uncached_and_is_replaced(factory, keyed):
+    from app.generation.groups import make_groups
+    from app.services.generation import _cache_key, _slides, estimate
+
+    fake = FakeAnthropic(cards_response(card(1)))
+    lecture_id, service = setup(factory, keyed, fake)
+    deck_id = make_deck(factory, lecture_id)
+    params = {"count": 10, "kinds": "mixed"}
+    with factory() as db:
+        user = ensure_local_user(db, keyed.user_monthly_budget_usd)
+        lecture = db.get(Lecture, lecture_id)
+        [group] = make_groups(_slides(db, lecture_id))
+        key = _cache_key(lecture.sha256, keyed.anthropic_model, "cards", params, group)
+        db.add(GenerationCache(user_id=user.id, key=key, operation="generate_cards",
+                               result={"cards": "nonsense"}))
+        db.commit()
+        assert estimate(db, keyed, user, lecture, "cards", params).cached_groups == 0
+
+    start_cards(factory, keyed, service, lecture_id, deck_id)
+    run_pending_jobs(factory, keyed)
+
+    assert fake.calls == 1
+    with factory() as db:
+        row = db.scalars(select(GenerationCache)).one()
+        assert row.result["cards"][0]["kind"] == "qa"
+        user = ensure_local_user(db, keyed.user_monthly_budget_usd)
+        assert estimate(db, keyed, user, db.get(Lecture, lecture_id), "cards",
+                        params).cached_groups == 1
+
+
+def test_deleted_deck_ends_job_before_any_paid_call(factory, keyed):
+    fake = FakeAnthropic(cards_response(card(1)))
+    lecture_id, service = setup(factory, keyed, fake)
+    deck_id = make_deck(factory, lecture_id)
+    job_id = start_cards(factory, keyed, service, lecture_id, deck_id)
+    with factory() as db:
+        db.execute(delete(Deck))
+        db.commit()
+    run_pending_jobs(factory, keyed)
+    job = job_row(factory, job_id)
+    assert (job.status, job.error) == ("failed", "That deck was deleted.")
+    assert fake.calls == 0
+    assert count(factory, AiUsage) == 0
+
+
+def test_deck_deleted_during_a_call_fails_the_job(factory, keyed):
+    def delete_deck(_body):
+        with factory() as db:
+            db.execute(delete(Deck))
+            db.commit()
+
+    fake = FakeAnthropic(cards_response(card(1)), hook=delete_deck)
+    lecture_id, service = setup(factory, keyed, fake)
+    deck_id = make_deck(factory, lecture_id)
+    job_id = start_cards(factory, keyed, service, lecture_id, deck_id)
+    run_pending_jobs(factory, keyed)
+    job = job_row(factory, job_id)
+    assert (job.status, job.error) == ("failed", "That deck was deleted.")
+    assert count(factory, GenerationCache) == 1

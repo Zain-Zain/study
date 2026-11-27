@@ -221,3 +221,12 @@ def test_deleting_lecture_keeps_usage_and_user_cascades(db):
     db.delete(user)
     db.commit()
     assert db.scalars(select(AiUsage)).all() == []
+
+
+def test_cache_put_replace_overwrites(db):
+    a = make_user(db, local=True)
+    svc.cache_put(db, user_id=a.id, key="p" * 64, operation="op", result={"x": 1})
+    svc.cache_put(db, user_id=a.id, key="p" * 64, operation="op", result={"x": 2}, replace=True)
+    assert svc.cache_get(db, a.id, "p" * 64) == {"x": 2}
+    svc.cache_put(db, user_id=a.id, key="q" * 64, operation="op", result={"x": 3}, replace=True)
+    assert svc.cache_get(db, a.id, "q" * 64) == {"x": 3}

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
 from app.db import utcnow
-from app.generation.cloze import parse_cloze
+from app.generation.cloze import normalise_cloze, parse_cloze
 from app.models import Card, Lecture, User
 from app.schemas.cards import ApproveBody, CardCreate, CardOut, CardUpdate
 from app.services.common import get_owned
@@ -18,8 +18,10 @@ def invalid_cloze() -> AppError:
     )
 
 
-def _check(card_type: str, front: str, back: str) -> None:
+def _check(card_type: str, front: str, back: str) -> str:
+    """Validate a card and return its front, with cloze numbering normalised."""
     if card_type == "cloze":
+        front = normalise_cloze(front)
         if parse_cloze(front) is None:
             raise invalid_cloze()
     elif not back.strip():
@@ -29,6 +31,7 @@ def _check(card_type: str, front: str, back: str) -> None:
             "Request validation failed",
             fields={"back": "Question cards need an answer."},
         )
+    return front
 
 
 def _out(card: Card, lecture_title: str | None) -> CardOut:
@@ -62,14 +65,14 @@ def list_cards(db: Session, user: User, deck_id: int, status: str | None) -> lis
 
 def create_card(db: Session, user: User, deck_id: int, body: CardCreate) -> CardOut:
     deck = get_deck(db, user, deck_id)
-    _check(body.type, body.front, body.back)
+    front = _check(body.type, body.front, body.back)
     card = Card(
         user_id=user.id,
         deck_id=deck.id,
         lecture_id=None,
         source_slides=[],
         type=body.type,
-        front=body.front,
+        front=front,
         back=body.back,
         status="approved",
         origin="user",
@@ -86,7 +89,9 @@ def update_card(db: Session, user: User, card_id: int, body: CardUpdate) -> Card
     front = body.front if body.front is not None else card.front
     back = body.back if body.back is not None else card.back
     if body.type is not None or body.front is not None or body.back is not None:
-        _check(card_type, front, back)
+        front = _check(card_type, front, back)
+    if card.origin == "ai" and (front != card.front or back != card.back):
+        card.support = "supported"  # the user has vouched for it now
     card.type, card.front, card.back = card_type, front, back
     if body.status is not None:
         card.status = body.status

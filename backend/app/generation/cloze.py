@@ -1,9 +1,15 @@
 import re
 
 _SPAN = re.compile(r"\{\{c1::(.*?)\}\}", re.DOTALL)
+_ANY_INDEX = re.compile(r"\{\{c\d+::")
 MAX_SPANS = 2
 MAX_SPAN_WORDS = 6
 MIN_VISIBLE_WORDS = 3
+
+
+def normalise_cloze(text: str) -> str:
+    """Models number the second blank c2; every blank is c1 here."""
+    return _ANY_INDEX.sub("{{c1::", text)
 
 
 def parse_cloze(text: str) -> list[str] | None:

@@ -61,3 +61,9 @@ def test_targets():
     assert abs(sum(targets) - 20) <= len(groups)
     tiny = make_groups([S(1, "x" * 1000)] + [S(i, "y") for i in range(2, 30)])
     assert all(t >= 1 for t in group_targets(tiny, 10))
+
+
+def test_token_boundary_12000_vs_12001():
+    half = GROUP_MAX_INPUT_TOKENS * 3 // 2
+    assert len(make_groups([S(1, "x" * half), S(2, "y" * half)])) == 1
+    assert len(make_groups([S(1, "x" * half), S(2, "y" * (half + 1))])) == 2

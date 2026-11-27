@@ -2,7 +2,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from app.generation.cloze import parse_cloze
+from app.generation.cloze import normalise_cloze, parse_cloze
 from app.generation.groups import SlideGroup
 from app.generation.prompts import GenCards, GenQuiz, GenSummary
 
@@ -229,6 +229,7 @@ class DropCounts:
     cloze: int = 0
     duplicate: int = 0
     shape: int = 0
+    unsupported: int = 0
 
 
 def _cited_texts(slides: list[int], group: SlideGroup) -> list[str]:
@@ -243,7 +244,7 @@ def check_cards(
     kept: list[CardDraft] = []
     fronts = list(existing_fronts)
     for c in gen.cards:
-        front, back = c.front.strip(), c.back.strip()
+        front, back = normalise_cloze(c.front.strip()), c.back.strip()
         if (
             not front
             or len(front) > MAX_FRONT
@@ -305,8 +306,12 @@ def check_quiz(
         if is_duplicate(stem, stems):
             drops.duplicate += 1
             continue
-        stems.append(stem)
         answer = options[q.correct_index] + " " + explanation
+        support = support_for(answer, _cited_texts(cites, group))
+        if support == "weak":
+            drops.unsupported += 1
+            continue
+        stems.append(stem)
         kept.append(
             QuestionDraft(
                 stem,
@@ -315,7 +320,7 @@ def check_quiz(
                 explanation,
                 q.difficulty,
                 cites,
-                support_for(answer, _cited_texts(cites, group)),
+                support,
             )
         )
     return kept, drops

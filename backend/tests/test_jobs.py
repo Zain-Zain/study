@@ -220,3 +220,20 @@ def test_stop_after_last_page_completes(factory, settings, tmp_path):
     run_pending_jobs(factory, settings, should_stop=stop_after_last_page)
     lecture, job, count = lecture_state(factory, lecture_id, job_id)
     assert (lecture.status, job.status, count) == ("ready", "done", 4)
+
+
+def test_generation_job_past_cap_gets_its_own_message(factory, settings):
+    lecture_id, job_id = _running_reading_job(factory, settings, 3)
+    with factory() as db:
+        db.get(Job, job_id).type = "generate_cards"
+        db.commit()
+    with factory() as db:
+        assert recover_interrupted_jobs(db) == 1
+    with factory() as db:
+        lecture, job = db.get(Lecture, lecture_id), db.get(Job, job_id)
+        assert lecture.status == "ready"
+        assert job.status == "failed"
+        assert job.error == (
+            "Generating was interrupted too many times. "
+            "Start it again; finished parts are reused at no cost."
+        )

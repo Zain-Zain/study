@@ -1,4 +1,6 @@
+import hashlib
 import logging
+import random
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -58,7 +60,7 @@ logger = logging.getLogger(__name__)
 GENERATION_MAX_TOKENS = 16000
 GENERATION_TIMEOUT_S = 180.0
 GENERATION_EFFORT = "high"
-TYPICAL_GENERATION_OUTPUT_TOKENS = 4000
+TYPICAL_OUTPUT_TOKENS = {"cards": 2500, "quiz": 2500, "summary": 4500}
 PER_CALL_OVERHEAD_TOKENS = 450  # schema and message framing, as for slide reading
 
 
@@ -89,7 +91,11 @@ def _messages(kind: str, params: dict, target: int) -> list[dict]:
 
 
 def _key_params(kind: str, params: dict, group: SlideGroup) -> dict:
-    out: dict = {"group": [group.first, group.last]}
+    text = system_blocks(group)[1]["text"]
+    out: dict = {
+        "group": [group.first, group.last],
+        "text": hashlib.sha256(text.encode()).hexdigest()[:16],
+    }
     if kind == "cards":
         out.update(count=params["count"], kinds=params["kinds"])
     elif kind == "quiz":
@@ -141,14 +147,17 @@ def plan(
     typical = worst = Decimal(0)
     for group, target in zip(groups, targets, strict=True):
         hit = cache_get(db, user.id, _cache_key(lecture.sha256, model, kind, params, group))
+        if hit is not None:
+            try:
+                KINDS[kind].output.model_validate(hit)
+            except ValidationError:
+                hit = None  # an unreadable row will be paid for again
         cached.append(hit is not None)
         if hit is not None or not priced:
             continue
         tokens = _input_tokens(group, _messages(kind, params, target))
-        typical += pricing.estimate_usd(
-            model, tokens, TYPICAL_GENERATION_OUTPUT_TOKENS, cache_write=True
-        )
-        worst += pricing.estimate_usd(model, tokens, GENERATION_MAX_TOKENS, cache_write=True)
+        typical += pricing.estimate_usd(model, tokens, TYPICAL_OUTPUT_TOKENS[kind])
+        worst += pricing.estimate_usd(model, tokens, GENERATION_MAX_TOKENS)
     return Plan(groups, cached, typical, worst)
 
 
@@ -290,7 +299,7 @@ def _fresh_result(kind: str, deck_id: int | None = None) -> dict:
     result: dict = {
         "added": 0,
         "weak": 0,
-        "dropped": {"citation": 0, "cloze": 0, "duplicate": 0, "shape": 0},
+        "dropped": {"citation": 0, "cloze": 0, "duplicate": 0, "shape": 0, "unsupported": 0},
         "skipped_groups": 0,
     }
     if kind == "cards":
@@ -303,7 +312,7 @@ def _fresh_result(kind: str, deck_id: int | None = None) -> dict:
 
 
 def _add_drops(result: dict, drops: DropCounts) -> None:
-    for name in ("citation", "cloze", "duplicate", "shape"):
+    for name in ("citation", "cloze", "duplicate", "shape", "unsupported"):
         result["dropped"][name] += getattr(drops, name)
 
 
@@ -351,6 +360,14 @@ def _insert_cards(
     _add_drops(result, drops)
 
 
+def shuffle_options(stem: str, options: list[str], correct_index: int) -> tuple[list[str], int]:
+    """Shuffle the same way for the same stem, so the answer is not always in one place."""
+    rng = random.Random(int(hashlib.sha256(stem.encode()).hexdigest(), 16))
+    order = list(range(len(options)))
+    rng.shuffle(order)
+    return [options[i] for i in order], order.index(correct_index)
+
+
 def _insert_questions(
     db: Session, user_id: int, lecture_id: int, lecture_title: str, group: SlideGroup,
     gen: GenQuiz, result: dict,
@@ -372,13 +389,14 @@ def _insert_questions(
     position = result["added"]
     for d in drafts:
         position += 1
+        options, correct_index = shuffle_options(d.stem, d.options, d.correct_index)
         db.add(
             QuizQuestion(
                 quiz_id=quiz_id,
                 position=position,
                 stem=d.stem,
-                options=d.options,
-                correct_index=d.correct_index,
+                options=options,
+                correct_index=correct_index,
                 explanation=d.explanation,
                 difficulty=d.difficulty,
                 source_slides=d.source_slides,
@@ -407,6 +425,9 @@ def generate_material(
     lecture_title, sha = lecture.title, lecture.sha256
     model = settings.anthropic_model
     deck_id: int | None = base.get("deck_id")
+    if deck_id is not None and db.get(Deck, deck_id) is None:
+        _end_job(db, job_id, "failed", "That deck was deleted.")
+        return
 
     groups = make_groups(_slides(db, lecture_id))
     targets = group_targets(groups, base.get("count", 1))
@@ -435,11 +456,12 @@ def generate_material(
         key = _cache_key(sha, model, kind, base, group)
         gen: BaseModel | None = None
         hit = cache_get(db, user_id, key)
+        stale = False
         if hit is not None:
             try:
                 gen = spec.output.model_validate(hit)
             except ValidationError:
-                hit = None
+                stale = True
         if gen is None:
             messages = _messages(kind, base, target)
             estimated = _input_tokens(group, messages)
@@ -457,7 +479,7 @@ def generate_material(
                     effort=GENERATION_EFFORT,
                     estimated_input_tokens=estimated,
                     timeout_s=GENERATION_TIMEOUT_S,
-                    cache_prefix=True,
+                    cache_prefix=False,
                 )
             except _STOPPING as exc:
                 db.rollback()
@@ -469,26 +491,26 @@ def generate_material(
             else:
                 cache_put(
                     db, user_id=user_id, key=key, operation=spec.operation,
-                    result=gen.model_dump(),
+                    result=gen.model_dump(), replace=stale,
                 )
                 db.commit()  # the paid-for answer is kept even if what follows fails
 
-        if gen is not None:
-            if not _lecture_exists(db, lecture_id):
-                return
-            if isinstance(gen, GenCards):
-                assert deck_id is not None
-                _insert_cards(db, user_id, lecture_id, deck_id, group, gen, result)
-            elif isinstance(gen, GenQuiz):
-                _insert_questions(db, user_id, lecture_id, lecture_title, group, gen, result)
-            elif isinstance(gen, GenSummary):
-                sections.extend(check_summary(gen, group))
-                result["sections"] = len(sections)
-                result["added"] = len(sections)
-
-        if _save_progress(db, job_id, base, done, result) is None:
-            return
         try:
+            if gen is not None:
+                if not _lecture_exists(db, lecture_id):
+                    return
+                if isinstance(gen, GenCards):
+                    assert deck_id is not None
+                    _insert_cards(db, user_id, lecture_id, deck_id, group, gen, result)
+                elif isinstance(gen, GenQuiz):
+                    _insert_questions(db, user_id, lecture_id, lecture_title, group, gen, result)
+                elif isinstance(gen, GenSummary):
+                    sections.extend(check_summary(gen, group))
+                    result["sections"] = len(sections)
+                    result["added"] = len(sections)
+
+            if _save_progress(db, job_id, base, done, result) is None:
+                return
             db.commit()
         except SQLAlchemyError:
             db.rollback()

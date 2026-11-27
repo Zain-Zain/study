@@ -141,12 +141,12 @@ def test_quiz_ok_and_drops():
     assert drops.shape == 3 and drops.citation == 1 and drops.duplicate == 1
 
 
-def test_quiz_empty_fields_and_weak():
+def test_quiz_empty_fields_and_unsupported():
     kept, drops = check_quiz(
         GenQuiz(questions=[question(explanation=" "), question(stem=" ")]), GROUP
     )
     assert kept == [] and drops.shape == 2
-    kept, _ = check_quiz(
+    kept, drops = check_quiz(
         GenQuiz(
             questions=[
                 question(options=["zebra", "b", "c", "d"], explanation="giraffe")
@@ -154,7 +154,7 @@ def test_quiz_empty_fields_and_weak():
         ),
         GROUP,
     )
-    assert kept[0].support == "weak"
+    assert kept == [] and drops.unsupported == 1
 
 
 def test_summary():
@@ -169,3 +169,30 @@ def test_summary():
     assert check_summary(gen, GROUP) == [
         {"heading": "Ok", "points": ["p"], "slides": [2]}
     ]
+
+
+def test_summary_blank_heading_dropped():
+    gen = GenSummary(sections=[GenSection(heading="   ", points=["p"], slides=[2])])
+    assert check_summary(gen, GROUP) == []
+
+
+def test_weak_quiz_question_dropped_and_counted():
+    kept, drops = check_quiz(
+        GenQuiz(
+            questions=[
+                question(options=["zebra", "b", "c", "d"], explanation="giraffe"),
+                question(stem="Another energy question?"),
+            ]
+        ),
+        GROUP,
+    )
+    assert [q.stem for q in kept] == ["Another energy question?"]
+    assert drops.unsupported == 1
+    assert cards()[1].unsupported == 0
+
+
+def test_cloze_numbering_normalised():
+    two = card("cloze", "{{c1::Mitochondria}} produce {{c2::energy}} for the cell", "")
+    kept, drops = cards(two)
+    assert drops.cloze == 0
+    assert kept[0].front == "{{c1::Mitochondria}} produce {{c1::energy}} for the cell"

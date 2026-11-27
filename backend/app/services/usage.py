@@ -163,8 +163,20 @@ def cache_get(db: Session, user_id: int, key: str) -> dict | None:
     return None if row is None else row.result
 
 
-def cache_put(db: Session, *, user_id: int, key: str, operation: str, result: dict) -> None:
-    if cache_get(db, user_id, key) is not None:
+def cache_put(
+    db: Session, *, user_id: int, key: str, operation: str, result: dict, replace: bool = False
+) -> None:
+    if replace:
+        row = db.scalars(
+            select(GenerationCache).where(
+                GenerationCache.user_id == user_id, GenerationCache.key == key
+            )
+        ).first()
+        if row is not None:
+            row.result = result
+            db.flush()
+            return
+    elif cache_get(db, user_id, key) is not None:
         return
     try:
         with db.begin_nested():
