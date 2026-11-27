@@ -121,6 +121,23 @@ def test_logout_kills_session(pw):
         assert db.scalars(select(LoginSession)).all() == []
 
 
+def test_signup_code_guessing_is_limited(pw):
+    for _ in range(5):
+        assert signup(pw, code="nope").status_code == 403
+    r = signup(pw, code="letmein")  # even the right code waits out the lockout
+    assert r.status_code == 429 and r.json()["error"]["code"] == "too_many_attempts"
+    auth_service.reset_rate_limits()
+    assert signup(pw).status_code == 201
+
+
+def test_limiter_forgets_old_entries(monkeypatch):
+    auth_service._failures["i:1.2.3.4"].append(auth_service.time.monotonic() - auth_service.WINDOW_S - 1)
+    assert len(auth_service._recent("i:1.2.3.4")) == 0
+    assert "i:1.2.3.4" not in auth_service._failures
+    assert len(auth_service._recent("never-seen")) == 0
+    assert "never-seen" not in auth_service._failures
+
+
 def test_expired_session(pw):
     signup(pw)
     with pw.app.state.session_factory() as db:
@@ -129,6 +146,8 @@ def test_expired_session(pw):
         db.commit()
     r = pw.get("/api/auth/me")
     assert r.status_code == 401 and r.json()["error"]["code"] == "not_authenticated"
+    with pw.app.state.session_factory() as db:
+        assert db.scalars(select(LoginSession)).all() == []  # expired row deleted on lookup
 
 
 def test_users_cannot_see_each_others_subjects(pw_settings):

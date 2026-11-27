@@ -1,5 +1,5 @@
 .git
-backend/.env
+backend/.env*
 backend/data
 **/.venv
 **/node_modules

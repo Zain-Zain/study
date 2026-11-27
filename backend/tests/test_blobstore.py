@@ -87,6 +87,55 @@ def test_push_pull_delete_roundtrip(r2):
     assert list(s3.objects) == ["1/abd/source.pdf"]
 
 
+def test_concurrent_pulls_wait_for_one_whole_pull(r2):
+    import threading
+    import time
+
+    settings, s3 = r2
+    d = settings.uploads_dir / "1" / "abc"
+    for n in "1234":
+        s3.objects[f"1/abc/slides/{n}.png"] = n.encode()
+    real, calls, seen = s3.download_file, [], []
+
+    def slow(bucket, key, filename):
+        calls.append(key)
+        time.sleep(0.05)
+        real(bucket, key, filename)
+
+    s3.download_file = slow
+
+    def pull():
+        blobstore.pull_dir(settings, d)
+        seen.append(sorted(p.name for p in (d / "slides").iterdir()))
+
+    threads = [threading.Thread(target=pull) for _ in range(4)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert len(calls) == 4  # pulled once, not once per caller
+    assert seen == [["1.png", "2.png", "3.png", "4.png"]] * 4
+    assert [p.name for p in d.parent.iterdir()] == ["abc"]  # no temp dir left
+
+
+def test_failed_pull_leaves_nothing_behind(r2):
+    settings, s3 = r2
+    d = settings.uploads_dir / "1" / "abc"
+    s3.objects.update({"1/abc/a": b"a", "1/abc/b": b"b"})
+    real = s3.download_file
+
+    def flaky(bucket, key, filename):
+        if key.endswith("b"):
+            raise OSError("boom")
+        real(bucket, key, filename)
+
+    s3.download_file = flaky
+    with pytest.raises(OSError):
+        blobstore.pull_dir(settings, d)
+    assert not d.exists() and list(d.parent.iterdir()) == []
+    s3.download_file = real
+    blobstore.pull_dir(settings, d)  # a retry works
+    assert (d / "b").read_bytes() == b"b"
+
+
 def test_boto_client_config(settings, monkeypatch):
     seen = {}
     monkeypatch.setattr(blobstore.boto3, "client", lambda *a, **kw: seen.update(kw, a=a) or object())

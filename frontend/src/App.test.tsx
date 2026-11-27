@@ -98,4 +98,15 @@ describe("auth", () => {
     expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument());
   });
+
+  it("keeps the page you were on as next after a mid-session 401", async () => {
+    const user = userEvent.setup();
+    loggedIn = true;
+    dashboard401 = true;
+    renderApp("/library");
+    expect(await screen.findByRole("heading", { name: "Log in" })).toBeInTheDocument();
+    dashboard401 = false;
+    await logIn(user);
+    expect(await screen.findByRole("heading", { name: "Library" })).toBeInTheDocument();
+  });
 });

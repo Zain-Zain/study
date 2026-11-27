@@ -264,7 +264,7 @@ def test_undo_only_latest_and_within_window(client, factory, clock):
     assert client.delete(f"/api/reviews/{second}").status_code == 200
 
 
-def test_undo_other_users_review_is_404(client, factory, clock):
+def test_undo_other_users_review_looks_missing(client, factory, clock):
     did = setup_deck(client)
     cid = add(factory, client, did)
     with factory() as db:
@@ -277,7 +277,9 @@ def test_undo_other_users_review_is_404(client, factory, clock):
                       due_before=None, due_after=NOW))
         db.commit()
         rid = db.scalars(select(Review.id)).one()
-    assert client.delete(f"/api/reviews/{rid}").status_code == 404
+    r = client.delete(f"/api/reviews/{rid}")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "nothing_to_undo"
+    assert client.delete("/api/reviews/99999").json() == r.json()
 
 
 def test_settings(client):

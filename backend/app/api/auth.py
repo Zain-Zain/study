@@ -18,6 +18,13 @@ def _password_only(settings: Settings = Depends(get_app_settings)) -> None:  # n
         raise AppError(404, "not_found", "Not found.")
 
 
+def _client_ip(request: Request) -> str:
+    # behind the Cloudflare Worker the socket peer is not the visitor
+    return request.headers.get("cf-connecting-ip") or (
+        request.client.host if request.client else "unknown"
+    )
+
+
 def _set_cookie(response: Response, token: str, settings: Settings) -> None:
     response.set_cookie(
         SESSION_COOKIE,
@@ -33,12 +40,13 @@ def _set_cookie(response: Response, token: str, settings: Settings) -> None:
 @router.post("/signup", status_code=201, response_model=UserOut, dependencies=[Depends(_password_only)])
 def signup(
     body: SignupIn,
+    request: Request,
     response: Response,
     db: Session = Depends(get_db),  # noqa: B008
     settings: Settings = Depends(get_app_settings),  # noqa: B008
     now: datetime = Depends(get_now),  # noqa: B008
 ):
-    user = service.signup(db, settings, body.email, body.password, body.code)
+    user = service.signup(db, settings, body.email, body.password, body.code, _client_ip(request))
     _set_cookie(response, service.start_session(db, user, settings, now), settings)
     return user
 
@@ -52,11 +60,7 @@ def login(
     settings: Settings = Depends(get_app_settings),  # noqa: B008
     now: datetime = Depends(get_now),  # noqa: B008
 ):
-    # behind the Cloudflare Worker the socket peer is not the visitor
-    ip = request.headers.get("cf-connecting-ip") or (
-        request.client.host if request.client else "unknown"
-    )
-    user = service.login(db, body.email, body.password, ip)
+    user = service.login(db, body.email, body.password, _client_ip(request))
     _set_cookie(response, service.start_session(db, user, settings, now), settings)
     return user
 

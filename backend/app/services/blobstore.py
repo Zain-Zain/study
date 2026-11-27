@@ -1,5 +1,10 @@
 """Lecture folders mirrored to R2. Local disk is a cache; everything is a no-op without r2_bucket."""
 
+import os
+import shutil
+import threading
+import uuid
+from collections import defaultdict
 from pathlib import Path
 
 import boto3
@@ -7,6 +12,8 @@ import boto3
 from app.core.config import Settings
 
 _client = None  # tests inject a fake with set_client
+# one lock per directory so parallel requests wait for a single pull (keys are few, so never pruned)
+_pull_locks: dict[Path, threading.Lock] = defaultdict(threading.Lock)
 
 
 def set_client(client) -> None:
@@ -62,13 +69,23 @@ def push_dir(settings: Settings, directory: Path) -> None:
 def pull_dir(settings: Settings, directory: Path) -> None:
     if not settings.r2_bucket:
         return
-    if directory.is_dir() and any(directory.iterdir()):
-        return
-    client, prefix = _s3(settings), _prefix(settings, directory)
-    for key in _keys(client, settings.r2_bucket, prefix):
-        target = directory / key[len(prefix):]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        client.download_file(settings.r2_bucket, key, str(target))
+    with _pull_locks[directory]:
+        if directory.is_dir() and any(directory.iterdir()):
+            return
+        client, prefix = _s3(settings), _prefix(settings, directory)
+        keys = _keys(client, settings.r2_bucket, prefix)
+        if not keys:
+            return
+        # fill a sibling dir and rename it in, so nobody sees a half-filled folder
+        tmp = directory.with_name(f"{directory.name}.pulling-{uuid.uuid4().hex}")
+        try:
+            for key in keys:
+                target = tmp / key[len(prefix):]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                client.download_file(settings.r2_bucket, key, str(target))
+            os.replace(tmp, directory)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
 
 
 def delete_dir(settings: Settings, directory: Path) -> None:

@@ -18,17 +18,21 @@ from app.models import LoginSession, User
 _hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash("not-a-real-password")
 WINDOW_S = 15 * 60
-EMAIL_LIMIT, IP_LIMIT = 5, 20
+EMAIL_LIMIT, IP_LIMIT, SIGNUP_LIMIT = 5, 20, 5
 
 # shortcut: per process, in memory; move to the DB if there's ever more than one instance.
 _failures: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _recent(key: str) -> deque[float]:
-    q = _failures[key]
+    q = _failures.get(key)
+    if q is None:
+        return deque()
     cutoff = time.monotonic() - WINDOW_S
     while q and q[0] < cutoff:
         q.popleft()
+    if not q:
+        del _failures[key]  # so spray traffic can't grow the dict forever
     return q
 
 
@@ -57,9 +61,14 @@ def start_session(db: Session, user: User, settings: Settings, now: datetime) ->
     return token
 
 
-def signup(db: Session, settings: Settings, email: str, password: str, code: str) -> User:
+def signup(db: Session, settings: Settings, email: str, password: str, code: str, ip: str) -> User:
+    if len(_recent(f"s:{ip}")) >= SIGNUP_LIMIT:
+        raise AppError(
+            429, "too_many_attempts", "Too many wrong invite codes. Try again in a few minutes."
+        )
     expected = settings.signup_code.get_secret_value() if settings.signup_code else ""
     if not expected or not hmac.compare_digest(code.encode(), expected.encode()):
+        _failures[f"s:{ip}"].append(time.monotonic())
         raise AppError(403, "bad_signup_code", "That invite code isn't right.")
     if db.scalars(select(User.id).where(User.email == email)).first() is not None:
         raise AppError(409, "email_taken", "That email already has an account.")
@@ -97,11 +106,14 @@ def login(db: Session, email: str, password: str, ip: str) -> User:
 
 
 def user_for_token(db: Session, token: str, now: datetime) -> User | None:
-    return db.scalars(
-        select(User)
-        .join(LoginSession, LoginSession.user_id == User.id)
-        .where(LoginSession.token_hash == _token_hash(token), LoginSession.expires_at > now)
-    ).first()
+    row = db.scalars(select(LoginSession).where(LoginSession.token_hash == _token_hash(token))).first()
+    if row is None:
+        return None
+    if row.expires_at <= now:
+        db.delete(row)
+        db.commit()
+        return None
+    return db.get(User, row.user_id)
 
 
 def end_session(db: Session, token: str) -> None:

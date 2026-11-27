@@ -34,11 +34,12 @@ export default function App() {
   const { pathname, search } = useLocation();
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      const next = pathname + search;
       qc.clear();
       qc.setQueryData(ME_KEY, null);
-      navigate("/login");
+      navigate(`/login?next=${encodeURIComponent(next)}`);
     });
-  }, [qc, navigate]);
+  }, [qc, navigate, pathname, search]);
 
   if (me.isPending) return <div className="p-6"><Spinner /></div>;
   if (me.isError) return <div className="mx-auto max-w-sm p-6"><ErrorNotice error={me.error} /></div>;

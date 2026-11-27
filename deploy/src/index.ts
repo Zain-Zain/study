@@ -8,6 +8,10 @@ const SECRETS = [
   "R2_ENDPOINT",
   "R2_ACCESS_KEY_ID",
   "R2_SECRET_ACCESS_KEY",
+  // optional: only passed through when set
+  "APP_MONTHLY_BUDGET_USD",
+  "USER_MONTHLY_BUDGET_USD",
+  "AI_HOURLY_CALL_LIMIT",
 ] as const;
 
 interface Env {
@@ -19,6 +23,9 @@ interface Env {
   R2_ENDPOINT: string;
   R2_ACCESS_KEY_ID: string;
   R2_SECRET_ACCESS_KEY: string;
+  APP_MONTHLY_BUDGET_USD?: string;
+  USER_MONTHLY_BUDGET_USD?: string;
+  AI_HOURLY_CALL_LIMIT?: string;
 }
 
 export class AppContainer extends Container<Env> {
@@ -29,13 +36,19 @@ export class AppContainer extends Container<Env> {
     super(ctx, env);
     // the container only sees what we pass here; unset secrets are skipped
     this.envVars = Object.fromEntries(
-      SECRETS.filter((k) => env[k]).map((k) => [k, env[k]]),
-    );
+      SECRETS.flatMap((k) => (env[k] ? [[k, env[k]]] : [])),
+    ) as Record<string, string>;
   }
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    return getContainer(env.APP, "main").fetch(request);
+    const container = getContainer(env.APP, "main");
+    // the default 20s port wait is too short: uvicorn only binds after the migrations ran
+    await container.startAndWaitForPorts({
+      ports: 8080,
+      cancellationOptions: { portReadyTimeoutMS: 120_000 },
+    });
+    return container.fetch(request);
   },
 };

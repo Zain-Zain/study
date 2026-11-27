@@ -6,6 +6,9 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.12-slim
+# libgomp1: onnxruntime (fastembed) needs it on slim
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/backend
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
@@ -16,7 +19,9 @@ COPY --from=frontend /frontend/dist /app/static
 ENV FASTEMBED_CACHE_PATH=/app/fastembed_cache
 RUN python -c "from app.retrieval.embed import MODEL_NAME; from fastembed import TextEmbedding; TextEmbedding(MODEL_NAME)"
 
-ENV AUTH_MODE=password \
+ENV PYTHONUNBUFFERED=1 \
+    AUTH_MODE=password \
+    CORS_ORIGINS='["https://study.zainsajid.dev"]' \
     STATIC_DIR=/app/static \
     UPLOADS_DIR=/tmp/uploads \
     JOBS_WORKER_ENABLED=true
