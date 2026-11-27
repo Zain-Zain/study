@@ -70,13 +70,13 @@ readings are cached per lecture file + slide number, so reading twice or re-uplo
 
 on a lecture page theres a generate panel with three things: cards, quiz and summary. pick one, it shows an estimate first, you confirm, and it runs in the background. cards and quiz you can set how many (cards can be q&a, cloze or mixed)
 
-cards dont go straight into study, they land as drafts in a deck (pick one from the subject or make a new one). go to the deck page and approve them there. keys: j/k to move down/up, a to approve, r to reject, e to edit. quiz questions get saved as a quiz you can open from the lecture
+cards dont go straight into study, they land as drafts in a deck (pick one from the subject or make a new one). go to the deck page and approve them there. keys: j/k to move down/up, a to approve, r to reject, e to edit. quiz questions get saved as a quiz, you find it in the list on the quiz page
 
 every card cites the slides it came from. anything marked "weak" means claudes answer wasnt clearly in the cited slides, so check those before approving. stuff with bad citations or broken cloze gets dropped automatically
 
 running the same thing again is free, its cached per lecture file + settings, and it adds nothing new (duplicates get skipped). changing the count or the prompt/model means it actually runs again
 
-cost: <!-- cost -->
+cost: cards + quiz + summary for one lecture came to about 1.5-2 cents when i tried it (both test lectures together were around 3.5 cents)
 
 ## usage and costs
 
