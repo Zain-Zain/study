@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import sessionmaker
 
+from app.ai.runtime import set_ai_service
 from app.ai.service import AnthropicService
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
@@ -14,7 +15,6 @@ from app.core.upload_limit import UploadSizeLimitMiddleware
 from app.db import make_engine, run_migrations
 from app.jobs.queue import recover_interrupted_jobs
 from app.jobs.worker import JobWorker
-from app.services.slide_reading import set_ai_service
 from app.services.users import ensure_local_user
 
 

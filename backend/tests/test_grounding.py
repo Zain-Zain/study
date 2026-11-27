@@ -163,6 +163,7 @@ def test_summary():
             GenSection(heading="Ok", points=["p", " "], slides=[2, 9]),
             GenSection(heading="No slides", points=["p"], slides=[9]),
             GenSection(heading="No points", points=[" "], slides=[2]),
+            GenSection(heading="  ", points=["p"], slides=[2]),
         ]
     )
     assert check_summary(gen, GROUP) == [

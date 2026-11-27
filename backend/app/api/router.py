@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api import decks, health, lectures, subjects, usage
+from app.api import decks, generation, health, lectures, quizzes, subjects, usage
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
@@ -8,3 +8,5 @@ api_router.include_router(subjects.router)
 api_router.include_router(lectures.router)
 api_router.include_router(usage.router)
 api_router.include_router(decks.router)
+api_router.include_router(generation.router)
+api_router.include_router(quizzes.router)

@@ -21,7 +21,15 @@ def test_system_blocks():
 
 def test_cards_message():
     text = cards_messages(7, "cloze")[0]["content"]
-    assert "7" in text and "cloze" in text
+    assert "Write about 7 flashcards" in text
+    assert "Kinds: cloze." in text
+    assert 'Write only cloze cards (kind "cloze").' in text
+
+
+def test_grounding_system_rules():
+    assert "n attribute" in GROUNDING_SYSTEM
+    assert "Use only the slides provided" in GROUNDING_SYSTEM
+    assert "titles, agendas" in GROUNDING_SYSTEM
 
 
 def test_quiz_and_summary_messages():

@@ -280,11 +280,11 @@ def check_cards(
 
 
 def check_quiz(
-    gen: GenQuiz, group: SlideGroup
+    gen: GenQuiz, group: SlideGroup, existing_stems: list[str] | None = None
 ) -> tuple[list[QuestionDraft], DropCounts]:
     drops = DropCounts()
     kept: list[QuestionDraft] = []
-    stems: list[str] = []
+    stems: list[str] = list(existing_stems or [])
     for q in gen.questions:
         stem, explanation = q.stem.strip(), q.explanation.strip()
         options = [o.strip() for o in q.options]
@@ -326,7 +326,8 @@ def check_summary(gen: GenSummary, group: SlideGroup) -> list[dict]:
     for s in gen.sections:
         slides = valid_citations(s.slides, group)
         points = [p.strip() for p in s.points if p.strip()]
-        if not slides or not points:
+        heading = s.heading.strip()
+        if not heading or not slides or not points:
             continue
-        out.append({"heading": s.heading.strip(), "points": points, "slides": slides})
+        out.append({"heading": heading, "points": points, "slides": slides})
     return out

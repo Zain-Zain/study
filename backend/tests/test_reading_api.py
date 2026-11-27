@@ -52,6 +52,7 @@ def test_post_starts_job_and_second_post_conflicts(api):
         "status": "queued",
         "progress": {"done": 0, "total": 3},
         "error": None,
+        "result": None,
     }
     again = api.post(url)
     assert again.status_code == 409

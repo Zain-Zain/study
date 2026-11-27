@@ -26,6 +26,7 @@ from app.ai.prompts import (
     SlideReading,
     slide_vision_messages,
 )
+from app.ai.runtime import get_ai_service, set_ai_service  # noqa: F401  (re-export)
 from app.ai.service import AnthropicService
 from app.core.config import Settings
 from app.core.errors import AppError, job_running
@@ -62,15 +63,6 @@ _STOPPING = (
     AiUnavailable,
     PromptTooLarge,
 )
-
-_ai: AnthropicService | None = None
-
-
-def set_ai_service(service: AnthropicService | None) -> None:
-    """Job handlers don't get the request, so the lifespan hands them the service."""
-    global _ai
-    _ai = service
-
 
 def reading_cache_key(lecture: Lecture, number: int, model: str) -> str:
     return cache_key(
@@ -276,7 +268,7 @@ def read_slides(
 ) -> None:
     job_id, lecture_id, user_id = job.id, job.lecture_id, job.user_id
     numbers: list[int] = list((job.payload or {}).get("slides", []))
-    ai = _ai
+    ai = get_ai_service()
     if ai is None:
         _end_job(db, job_id, "failed", AiNotConfigured().message)
         return

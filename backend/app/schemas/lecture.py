@@ -84,6 +84,7 @@ class ReadingJobOut(BaseModel):
     status: str
     progress: Progress
     error: str | None
+    result: dict | None = None
 
 
 class ReadingOut(BaseModel):
