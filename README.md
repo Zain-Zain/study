@@ -60,6 +60,16 @@ open a subject and upload a pdf. max 25mb / 150 pages. uploading the same file a
 
 it pulls the text out of every slide (headings, bullets, tables) and renders each slide to a png in the background, theres a progress bar. slides that are mostly screenshots/diagrams get flagged "needs image reading" since theres barely any text to pull out
 
+## reading the image slides
+
+on a lecture page you click read. it shows a cost estimate first and you confirm it before anything gets sent. it only reads the flagged slides, and you can pick just some of them if you want.
+
+every reading is cached by the slide image, so reading something twice or re-uploading the same lecture costs nothing. "process again" re-extracts the text and brings the readings back for free.
+
+## usage and costs
+
+the usage page shows what ive spent this month and per day. theres a monthly cap (`APP_MONTHLY_BUDGET_USD`, 5 by default). if a read would go over it, it gets blocked before the call, not after.
+
 ## tests
 
 ```bash
@@ -78,13 +88,15 @@ npm run build
 
 some tests run on two of my actual lecture pdfs. those arent in the repo (not mine to share), drop them in `backend/tests/fixtures/private/` and run `.venv/bin/pytest -m real_pdf -v`. they skip if the files arent there
 
+`.venv/bin/pytest -m live` runs the tests that call the real api. needs the key in `backend/.env`, skips without it. it spends a tiny bit of real credit, under a cent. never runs by default. `-m "live and real_pdf"` reads two slides of the linear regression lecture end to end.
+
 api docs at http://127.0.0.1:8000/docs when the backend is up
 
 ## todo
 
 - [x] basic app, subjects
 - [x] pdf upload + processing
-- [ ] claude integration, usage tracking, reading the image slides (doing this now)
+- [x] claude integration, usage tracking, reading the image slides
 - [ ] flashcards, cloze cards, quizzes
 - [ ] spaced repetition (sm-2) + study sessions
 - [ ] assistant that answers questions from the slides
