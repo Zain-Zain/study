@@ -14,10 +14,7 @@ export default function StudyPage() {
   // The id is frozen at "Start studying", so changing the select mid-session does nothing.
   const [started, setStarted] = useState<{ deckId?: number } | null>(null);
 
-  if (dashboard.isError) return <ErrorNotice error={dashboard.error} />;
-  if (dashboard.isPending) return <Spinner label="Loading decks" />;
-
-  const data = dashboard.data;
+  // A running session must survive a failed background refetch of the dashboard.
   if (started) {
     return (
       <>
@@ -26,6 +23,10 @@ export default function StudyPage() {
       </>
     );
   }
+  if (dashboard.isError) return <ErrorNotice error={dashboard.error} />;
+  if (dashboard.isPending) return <Spinner label="Loading decks" />;
+
+  const data = dashboard.data;
   const picked = data.decks.find((d) => String(d.id) === deck);
   const counts = picked ?? data;
   const label = (name: string, c: { due_count: number; new_count: number }) =>

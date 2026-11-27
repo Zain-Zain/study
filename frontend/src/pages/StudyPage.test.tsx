@@ -106,7 +106,7 @@ describe("StudyPage", () => {
     expect(posts()).toHaveLength(0);
     await userEvent.keyboard(" ");
     expect(screen.getByText("Back 1")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "4 Good · 15d" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "4 Good, next in 15 days" })).toBeInTheDocument();
     await userEvent.keyboard("4");
     await screen.findByText("Card 2 of 2");
     expect(JSON.parse(posts()[0][1].body)).toEqual({ rating: 4, response_ms: expect.any(Number) });
@@ -208,6 +208,22 @@ describe("StudyPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("There's nothing to undo.");
     expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveTextContent("A […] word");
+  });
+
+  it("keeps the session running when the dashboard refetch fails", async () => {
+    renderPage();
+    await start();
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.startsWith("/api/dashboard")
+        ? json(500, { error: { code: "internal", message: "Boom" } })
+        : base(url, init),
+    );
+    await userEvent.keyboard(" 4");
+    await screen.findByText("Card 2 of 2");
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([u]) => u.startsWith("/api/dashboard")).length).toBeGreaterThan(1));
+    expect(screen.getByText("Card 2 of 2")).toBeInTheDocument();
   });
 
   it("ends the session with the alert when the last card is gone", async () => {

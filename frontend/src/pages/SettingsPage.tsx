@@ -17,7 +17,7 @@ function StudySection() {
   const [saved, setSaved] = useState(false);
   const value = draft ?? (settings.data ? String(settings.data.new_cards_per_day) : "");
   const fieldError = update.error instanceof ApiError ? update.error.fields?.new_cards_per_day : undefined;
-  const error = fieldError ?? null;
+  const error = fieldError ? "Use a whole number from 0 to 200." : null;
 
   return (
     <>

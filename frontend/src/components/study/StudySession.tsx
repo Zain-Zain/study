@@ -90,6 +90,8 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
             setRevealed(false);
             setIndex(index + 1);
           }
+          // The mouse-clicked rating button may have lost focus; the effects refocus on skip.
+          (front.current ?? summary.current)?.focus();
         },
         onSettled: () => {
           busy.current = false;
@@ -115,6 +117,8 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
       onError: (err) => {
         setError(err);
         if (err instanceof ApiError && (err.status === 404 || err.status === 409)) setLast(null);
+        // The Undo button may unmount; keep focus in the session.
+        (front.current ?? summary.current)?.focus();
       },
       onSettled: () => {
         busy.current = false;

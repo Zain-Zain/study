@@ -67,7 +67,7 @@ describe("SettingsPage", () => {
     await user.clear(input);
     await user.type(input, "300");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Must be 200 or less.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Use a whole number from 0 to 200.");
     expect(input).toHaveAttribute("aria-invalid", "true");
     await user.clear(input);
     await user.type(input, "15");

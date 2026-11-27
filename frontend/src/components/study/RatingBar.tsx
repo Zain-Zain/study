@@ -3,6 +3,14 @@ import { Button } from "../ui/Button";
 
 const RATING_LABELS = ["Blackout", "Wrong", "Almost", "Hard", "Good", "Easy"];
 
+function spokenInterval(days: number) {
+  const unit = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const one = (n: number) => Number(n.toFixed(1));
+  if (days >= 365) return unit(one(days / 365), "year");
+  if (days >= 30) return unit(one(days / 30), "month");
+  return unit(days, "day");
+}
+
 export function RatingBar({
   previews,
   disabled,
@@ -21,6 +29,7 @@ export function RatingBar({
           disabled={disabled}
           onClick={() => onRate(n)}
           className="py-1.5"
+          aria-label={`${n} ${label}${previews[String(n)] === undefined ? "" : `, next in ${spokenInterval(previews[String(n)])}`}`}
         >
           <span>
             {n} {label} ·{" "}
