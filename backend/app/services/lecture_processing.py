@@ -50,6 +50,16 @@ def process_lecture(
     try:
         lecture.status = "processing"
         lecture.error = None
+        # Remember paid-for readings by page number: it is the same file on reprocess,
+        # so the page is the same picture even if the cache key has since changed.
+        snapshot = {
+            n: (text, description)
+            for n, text, description in db.execute(
+                select(Slide.number, Slide.vision_text, Slide.vision_description).where(
+                    Slide.lecture_id == lecture_id, Slide.vision_text.is_not(None)
+                )
+            )
+        }
         db.execute(delete(Slide).where(Slide.lecture_id == lecture_id))
         job.progress_total = lecture.page_count
         job.progress_done = 0
@@ -78,6 +88,8 @@ def process_lecture(
                 if cached is not None:
                     slide.vision_text = cached["text"]
                     slide.vision_description = cached["description"]
+                elif number in snapshot:
+                    slide.vision_text, slide.vision_description = snapshot[number]
                 db.add(slide)
                 produced = number
                 job.progress_done = number

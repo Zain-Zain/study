@@ -78,8 +78,9 @@ def test_reprocess_restores_readings_for_free(api, tmp_path):
     assert _usage_rows(api) == usage
 
 
-def test_reprocess_without_cache_leaves_slides_unread(api, tmp_path):
+def test_reprocess_keeps_readings_when_cache_is_gone(api, tmp_path):
     lecture_id = _read_lecture(api, tmp_path)
+    before = [s.vision_text for s in _slides(api, lecture_id)]
     with api.app.state.session_factory() as db:
         from app.models import GenerationCache
 
@@ -88,8 +89,40 @@ def test_reprocess_without_cache_leaves_slides_unread(api, tmp_path):
         db.commit()
     api.post(f"/api/lectures/{lecture_id}/reprocess")
     _run(api)
+    assert [s.vision_text for s in _slides(api, lecture_id)] == before
+    assert api.fake.calls == 2
+
+
+def test_reprocess_without_cache_or_reading_leaves_slides_unread(api, tmp_path):
+    lecture_id = _read_lecture(api, tmp_path)
+    with api.app.state.session_factory() as db:
+        from sqlalchemy import update
+
+        from app.models import GenerationCache
+
+        for row in db.scalars(select(GenerationCache)):
+            db.delete(row)
+        db.execute(update(Slide).values(vision_text=None, vision_description=None))
+        db.commit()
+    api.post(f"/api/lectures/{lecture_id}/reprocess")
+    _run(api)
     assert [s.vision_text for s in _slides(api, lecture_id)] == [None] * 4
     assert api.fake.calls == 2
+
+
+def test_reprocess_keeps_readings_after_a_prompt_version_change(api, tmp_path, monkeypatch):
+    lecture_id = _read_lecture(api, tmp_path)
+    before = [(s.vision_text, s.vision_description) for s in _slides(api, lecture_id)]
+    calls, usage = api.fake.calls, _usage_rows(api)
+    monkeypatch.setattr("app.services.slide_reading.PROMPT_VERSION", "slide-vision-v99")
+    api.post(f"/api/lectures/{lecture_id}/reprocess")
+    _run(api)
+    slides = _slides(api, lecture_id)
+    assert [(s.vision_text, s.vision_description) for s in slides] == before
+    assert all(s.vision_error is None for s in slides)
+    assert api.get(f"/api/lectures/{lecture_id}").json()["vision_read_count"] == 2
+    assert api.fake.calls == calls == 2
+    assert _usage_rows(api) == usage
 
 
 def test_reprocess_clears_a_failed_lecture(api, tmp_path):
