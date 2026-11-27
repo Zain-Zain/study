@@ -193,6 +193,7 @@ def test_key_never_logged(keyed, factory, db, user, caplog):
     caplog.set_level(logging.DEBUG)
     with pytest.raises(AiAuthFailed) as info:
         call(make_service(s, factory, fake), db, user)
+    assert caplog.records  # something was logged, so the checks below mean something
     assert "SECRET" not in caplog.text
     assert "SECRET" not in str(info.value) and "SECRET" not in info.value.message
     assert "SECRET" not in json.dumps(fake.requests)
@@ -283,3 +284,23 @@ def test_prompt_asks_for_real_line_breaks():
     assert "real newline characters" in SLIDE_VISION_SYSTEM
     assert "one line of code per line" in SLIDE_VISION_SYSTEM
     assert "newline" in SlideReading.model_fields["text"].description
+
+
+def test_debug_logging_keeps_sdk_loggers_at_info():
+    from app.core.logging import configure_logging
+
+    root = logging.getLogger()
+    names = ("anthropic", "httpx2", "httpcore")
+    saved = [(n, logging.getLogger(n).level) for n in names]
+    saved_root = root.level
+    try:
+        for n in names:
+            logging.getLogger(n).setLevel(logging.NOTSET)
+        root.setLevel(logging.DEBUG)  # what basicConfig does for LOG_LEVEL=DEBUG
+        configure_logging("DEBUG")
+        for n in names:
+            assert logging.getLogger(n).getEffectiveLevel() == logging.INFO
+    finally:
+        root.setLevel(saved_root)
+        for n, level in saved:
+            logging.getLogger(n).setLevel(level)
