@@ -475,3 +475,28 @@ def test_client_closed_on_shutdown(keyed):
         app.state.ai = service
         assert not client.is_closed()
     assert client.is_closed()
+
+
+def test_stream_text_yields_deltas_and_records_once(keyed, factory, db, user):
+    from tests.anthropic_fake import sse_body
+
+    fake = FakeAnthropic((200, sse_body(["Hel", "lo"], input_tokens=50, output_tokens=7)))
+    stream = make_service(keyed, factory, fake).stream_text(
+        db, user=user, operation="assistant", lecture_id=None, system="s",
+        messages=[{"role": "user", "content": "hi"}], max_tokens=100, effort="low",
+        estimated_input_tokens=10,
+    )
+    assert list(stream) == ["Hel", "lo"]
+    [row] = rows(factory)
+    assert (row.operation, row.input_tokens, row.output_tokens, row.status) == (
+        "assistant", 50, 7, "ok")
+    assert "thinking" not in fake.requests[0]
+
+
+def test_stream_text_checks_run_before_streaming(keyed, factory, db, user):
+    with pytest.raises(PromptTooLarge):
+        make_service(keyed, factory, FakeAnthropic()).stream_text(
+            db, user=user, operation="assistant", lecture_id=None, system="s",
+            messages=[], max_tokens=100, effort="low", estimated_input_tokens=10**9,
+        )
+    assert rows(factory) == []

@@ -1,6 +1,7 @@
 import logging
 import threading
 import time
+from collections.abc import Iterator
 from decimal import Decimal
 from typing import TypeVar
 
@@ -145,6 +146,29 @@ class AnthropicService:
                 log.error("ai usage NOT recorded (%s): %s", type(exc).__name__, line)
                 raise AiUnavailable() from exc
 
+    def _preflight(self, db, user, estimated_input_tokens, max_tokens, cache_prefix=False) -> None:
+        if _has_pending_writes(db):
+            raise RuntimeError(
+                "AnthropicService needs a session with no pending writes; commit first"
+            )
+        if not self.configured:
+            raise AiNotConfigured()
+        settings = self._settings
+        if estimated_input_tokens > settings.ai_max_input_tokens:
+            raise PromptTooLarge()
+        check_hourly_limit(db, settings, user)
+        check_budget(
+            db,
+            settings,
+            user,
+            pricing.estimate_usd(
+                settings.anthropic_model,
+                estimated_input_tokens,
+                max_tokens,
+                cache_write=cache_prefix,
+            ),
+        )
+
     def parse(
         self,
         db: Session,
@@ -167,27 +191,8 @@ class AnthropicService:
         The usage row is committed in a separate session, and SQLite allows only one
         writer, so pending writes would make that commit fail.
         """
-        if _has_pending_writes(db):
-            raise RuntimeError(
-                "AnthropicService.parse needs a session with no pending writes; commit first"
-            )
-        if not self.configured:
-            raise AiNotConfigured()
         settings = self._settings
-        if estimated_input_tokens > settings.ai_max_input_tokens:
-            raise PromptTooLarge()
-        check_hourly_limit(db, settings, user)
-        check_budget(
-            db,
-            settings,
-            user,
-            pricing.estimate_usd(
-                settings.anthropic_model,
-                estimated_input_tokens,
-                max_tokens,
-                cache_write=cache_prefix,
-            ),
-        )
+        self._preflight(db, user, estimated_input_tokens, max_tokens, cache_prefix)
 
         ctx = {"user": user, "lecture_id": lecture_id, "operation": operation}
         started = time.monotonic()
@@ -253,6 +258,82 @@ class AnthropicService:
         if error is not None:
             raise error
         return parsed
+
+    def stream_text(
+        self,
+        db: Session,
+        *,
+        user: User,
+        operation: str,
+        lecture_id: int | None,
+        system: str | list[dict],
+        messages: list[dict],
+        max_tokens: int,
+        effort: str,
+        estimated_input_tokens: int,
+        timeout_s: float | None = None,
+    ) -> Iterator[str]:
+        """Check the preconditions now, then return an iterator of text deltas.
+
+        The checks run before the first byte so callers can still answer with a plain
+        error. Usage is booked once when the stream ends or fails; a refusal raises
+        AiRefused after its text was yielded.
+        """
+        self._preflight(db, user, estimated_input_tokens, max_tokens)
+        return self._stream(
+            user, operation, lecture_id, system, messages, max_tokens, effort,
+            estimated_input_tokens, timeout_s,
+        )
+
+    def _stream(self, user, operation, lecture_id, system, messages, max_tokens, effort,
+                estimated_input_tokens, timeout_s) -> Iterator[str]:
+        settings = self._settings
+        ctx = {"user": user, "lecture_id": lecture_id, "operation": operation}
+        started = time.monotonic()
+
+        def fail(code: str, request_id=None) -> None:
+            # Dropped connection or closed stream: tokens may be billed, so book the worst case.
+            self._record(**ctx, usage=None, latency_ms=int((time.monotonic() - started) * 1000),
+                         status="error", error_code=code, request_id=request_id,
+                         cost_override=pricing.estimate_usd(
+                             settings.anthropic_model, estimated_input_tokens, max_tokens),
+                         cost_estimated=True)
+
+        try:
+            client = self._get_client()
+            if timeout_s is not None:
+                client = client.with_options(timeout=timeout_s)
+            with client.messages.stream(
+                model=settings.anthropic_model,
+                max_tokens=max_tokens,
+                system=system,
+                messages=messages,
+                output_config={"effort": effort},
+            ) as stream:
+                yield from stream.text_stream
+                final = stream.get_final_message()
+        except anthropic.AnthropicError as exc:
+            mapped = self._map_error(exc)
+            if isinstance(exc, anthropic.APIConnectionError):
+                fail(mapped.code, getattr(exc, "request_id", None))
+            else:
+                self._record(**ctx, usage=None,
+                             latency_ms=int((time.monotonic() - started) * 1000),
+                             status="error", error_code=mapped.code,
+                             request_id=getattr(exc, "request_id", None))
+            raise mapped from exc
+        except GeneratorExit:
+            fail("client_closed")
+            raise
+
+        refused = final.stop_reason == "refusal"
+        self._record(**ctx, usage=final.usage.model_dump() if final.usage else None,
+                     latency_ms=int((time.monotonic() - started) * 1000),
+                     status="refused" if refused else "ok",
+                     error_code="ai_refused" if refused else None,
+                     request_id=getattr(final, "_request_id", None))
+        if refused:
+            raise AiRefused()
 
     @staticmethod
     def _map_error(exc: anthropic.AnthropicError) -> AiError:

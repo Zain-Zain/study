@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api import (
+    assistant,
     dashboard,
     decks,
     generation,
@@ -22,3 +23,4 @@ api_router.include_router(generation.router)
 api_router.include_router(quizzes.router)
 api_router.include_router(study.router)
 api_router.include_router(dashboard.router)
+api_router.include_router(assistant.router)
