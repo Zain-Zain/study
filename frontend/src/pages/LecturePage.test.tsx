@@ -287,6 +287,28 @@ describe("LecturePage", () => {
     expect(waiting.closest("[aria-live='polite']")).toHaveFocus();
   });
 
+  it("keeps focus on the status region when the refetch unmounts the button", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Process again" }));
+    // the lecture refetch lands first and the slides refetch lags, so the mutation is still
+    // settling after the button has been unmounted
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/lectures/7/slides" && lecture.status === "queued") {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+      return base(url, init);
+    });
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    // the refetched lecture is queued, so the button is gone before any per-call callback could run
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument());
+    const region = (await screen.findByText("Waiting to start")).closest("[aria-live='polite']") as HTMLElement;
+    expect(region).toHaveAttribute("tabindex", "-1");
+    await waitFor(() => expect(region).toHaveFocus());
+    expect(document.body).not.toHaveFocus();
+  });
+
   it("process again is cancelled with Escape and focus returns", async () => {
     const user = userEvent.setup();
     renderPage();

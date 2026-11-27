@@ -45,11 +45,17 @@ export function ReprocessButton({ lectureId, onStarted }: { lectureId: number; o
         <Button
           variant="primary"
           disabled={reprocess.isPending}
-          onClick={() => reprocess.mutate(undefined, { onSuccess: () => {
+          onClick={() => {
+            // mutateAsync, not mutate's per-call onSuccess: the refetched lecture unmounts this
+            // button before that callback would run, and focus would be lost.
+            reprocess
+              .mutateAsync()
+              .then(() => {
                 onStarted?.();
                 setConfirming(false);
-              },
-            })}
+              })
+              .catch(() => {}); // shown through reprocess.isError
+          }}
         >
           Confirm
         </Button>
