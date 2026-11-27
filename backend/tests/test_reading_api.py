@@ -1,9 +1,12 @@
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.jobs.queue import run_pending_jobs
 from app.main import create_app
+from app.models import AiUsage
 from app.services.slide_reading import set_ai_service
 from tests.anthropic_fake import FakeAnthropic, make_service
 from tests.reading_seed import seed_ready_lecture
@@ -119,6 +122,32 @@ def test_post_over_budget(keyed):
         res = c.post(f"/api/lectures/{lecture_id}/reading")
     assert res.status_code == 402
     assert res.json()["error"]["code"] == "budget_reached"
+    message = res.json()["error"]["message"]
+    assert message.startswith("This could cost up to $")
+    assert message.endswith("is left of this month's $0.0010 AI budget.")
+
+
+def test_post_with_budget_used_up(keyed):
+    keyed.app_monthly_budget_usd = 0.5
+    with TestClient(create_app(keyed)) as c:
+        factory = c.app.state.session_factory
+        service = make_service(keyed, factory, FakeAnthropic())
+        c.app.state.ai = service
+        lecture_id = seed(c)
+        with factory() as db:
+            from app.services.usage import record_usage
+            from app.services.users import ensure_local_user
+
+            user = ensure_local_user(db, keyed.user_monthly_budget_usd)
+            record_usage(db, user_id=user.id, lecture_id=None, operation="seed",
+                         model=keyed.anthropic_model, usage=None, latency_ms=0, status="ok")
+            db.execute(AiUsage.__table__.update().values(cost_usd=Decimal("0.5")))
+            db.commit()
+        res = c.post(f"/api/lectures/{lecture_id}/reading")
+    assert res.status_code == 402
+    assert res.json()["error"]["message"] == (
+        "This month's AI budget of $0.50 is used up. It resets on the 1st."
+    )
 
 
 def test_other_users_lecture_is_404(api):

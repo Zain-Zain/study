@@ -30,13 +30,27 @@ class AiAuthFailed(AiError):
         )
 
 
+def _usd(amount: Decimal) -> str:
+    # Sub-cent amounts would all read as $0.00, so show a few more places for those.
+    return f"${amount:.4f}" if 0 < amount < Decimal("0.01") else f"${amount:.2f}"
+
+
 class BudgetReached(AiError):
-    def __init__(self, cap: Decimal) -> None:
-        super().__init__(
-            "budget_reached",
-            402,
-            f"This month's AI budget of ${cap:.2f} is used up. It resets on the 1st.",
-        )
+    def __init__(
+        self,
+        cap: Decimal,
+        *,
+        worst_case: Decimal | None = None,
+        remaining: Decimal | None = None,
+    ) -> None:
+        if worst_case is not None and remaining is not None and remaining > 0:
+            message = (
+                f"This could cost up to {_usd(worst_case)}, and only {_usd(remaining)} "
+                f"is left of this month's {_usd(cap)} AI budget."
+            )
+        else:
+            message = f"This month's AI budget of ${cap:.2f} is used up. It resets on the 1st."
+        super().__init__("budget_reached", 402, message)
         self.cap = cap
 
 

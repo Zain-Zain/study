@@ -123,7 +123,8 @@ def test_budget_stops_midway(factory, keyed):
 
     job = job_row(factory, job_id)
     assert job.status == "failed"
-    assert job.error == f"This month's AI budget of ${cap:.2f} is used up. It resets on the 1st."
+    assert job.error.startswith("This could cost up to $")
+    assert job.error.endswith(f"is left of this month's ${cap:.2f} AI budget.")
     slides = slide_rows(factory, lecture_id)
     assert [bool(s.vision_text) for s in slides] == [True, True, False, False]
     with factory() as db:

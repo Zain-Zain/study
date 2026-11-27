@@ -38,15 +38,26 @@ def spent_usd(
     return Decimal(0) if total is None else Decimal(str(total))
 
 
+def _over(cap: Decimal, spent: Decimal, worst_case_usd: Decimal) -> BudgetReached | None:
+    if spent + worst_case_usd <= cap:
+        return None
+    if spent >= cap:
+        return BudgetReached(cap)  # nothing left at all
+    return BudgetReached(cap, worst_case=worst_case_usd, remaining=cap - spent)
+
+
 def check_budget(db: Session, settings: Settings, user: User, worst_case_usd: Decimal) -> None:
     since, until = month_bounds(utcnow())
     global_cap = Decimal(str(settings.app_monthly_budget_usd))
-    if spent_usd(db, since=since, until=until) + worst_case_usd > global_cap:
-        raise BudgetReached(global_cap)
+    error = _over(global_cap, spent_usd(db, since=since, until=until), worst_case_usd)
+    if error is not None:
+        raise error
     if not user.is_local:
         user_cap = Decimal(str(user.monthly_budget_usd))
-        if spent_usd(db, since=since, until=until, user_id=user.id) + worst_case_usd > user_cap:
-            raise BudgetReached(user_cap)
+        spent = spent_usd(db, since=since, until=until, user_id=user.id)
+        error = _over(user_cap, spent, worst_case_usd)
+        if error is not None:
+            raise error
 
 
 def check_hourly_limit(db: Session, settings: Settings, user: User) -> None:

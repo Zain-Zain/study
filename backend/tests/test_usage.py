@@ -65,6 +65,27 @@ def test_budget_global_cap(db, settings):
     svc.check_budget(db, settings, user, Decimal("0.001"))  # equal to the cap is allowed
 
 
+def test_budget_would_exceed_message(db, settings):
+    user = make_user(db, local=True)
+    add_row(db, user, "4.50")
+    with pytest.raises(BudgetReached) as exc:
+        svc.check_budget(db, settings, user, Decimal("0.75"))
+    assert exc.value.message == (
+        "This could cost up to $0.75, and only $0.50 is left of this month's $5.00 AI budget."
+    )
+    assert exc.value.code == "budget_reached"
+
+
+def test_budget_used_up_message_when_spent_reaches_cap(db, settings):
+    user = make_user(db, local=True)
+    add_row(db, user, "5")
+    with pytest.raises(BudgetReached) as exc:
+        svc.check_budget(db, settings, user, Decimal("0.01"))
+    assert exc.value.message == (
+        "This month's AI budget of $5.00 is used up. It resets on the 1st."
+    )
+
+
 def test_budget_per_user_only_when_not_local(db, settings):
     other = make_user(db, local=False, budget=0.25)
     local = make_user(db, local=True, budget=0.25)
