@@ -146,7 +146,7 @@ export type GenerationKind = "cards" | "quiz" | "summary";
 export interface GenerationResult {
   added?: number;
   weak?: number;
-  dropped?: { citation: number; cloze: number; duplicate: number; shape: number };
+  dropped?: { citation: number; cloze: number; duplicate: number; shape: number; unsupported: number };
   skipped_groups?: number;
   deck_id?: number | null;
   quiz_id?: number | null;

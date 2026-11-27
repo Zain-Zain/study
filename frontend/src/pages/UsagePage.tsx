@@ -9,7 +9,12 @@ import { useUsage } from "../services/ai";
 import type { Usage } from "../types/api";
 import { PageHeader } from "./PageHeader";
 
-const OPERATION_LABELS: Record<string, string> = { slide_vision: "Slide reading" };
+const OPERATION_LABELS: Record<string, string> = {
+  slide_vision: "Slide reading",
+  generate_cards: "Card generation",
+  generate_quiz: "Quiz generation",
+  generate_summary: "Summary",
+};
 
 const currentMonth = () => new Date().toISOString().slice(0, 7);
 

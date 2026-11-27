@@ -33,6 +33,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
       void client.invalidateQueries({ queryKey: ["slides", lectureId] });
       void client.invalidateQueries({ queryKey: ["lecture", lectureId] });
       void client.invalidateQueries({ queryKey: ["ai-status"] });
+      void client.invalidateQueries({ queryKey: ["generate", lectureId] });
     }
     wasActive.current = active;
   }, [active, client, lectureId]);

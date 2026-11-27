@@ -26,10 +26,13 @@ const job = (status: string, done = 1, total = 3, error: string | null = null) =
   error,
 });
 
+let lastClient: QueryClient;
+
 function renderPanel() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  lastClient = client;
   return render(
     <QueryClientProvider client={client}>
       <ReadingPanel lectureId={7} />
@@ -184,5 +187,17 @@ describe("ReadingPanel", () => {
     const region = document.querySelector("[aria-live='polite']");
     expect(region).toHaveFocus();
     expect(region).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("refreshes the generate estimates when the reading job finishes", async () => {
+    state = reading({ job: job("running", 1, 3) });
+    renderPanel();
+    await screen.findByText(/Reading/);
+    const spy = vi.spyOn(lastClient, "invalidateQueries");
+    state = reading({ read: 5, unread: 0, job: job("done", 3, 3) });
+    await lastClient.invalidateQueries({ queryKey: ["reading", 7] });
+    await vi.waitFor(() =>
+      expect(spy.mock.calls.some(([filters]) => JSON.stringify(filters?.queryKey) === '["generate",7]')).toBe(true),
+    );
   });
 });

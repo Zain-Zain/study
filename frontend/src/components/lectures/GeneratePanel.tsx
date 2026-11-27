@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "react-router";
 import { formatUsd } from "../../lib/money";
 import { plural } from "../../lib/plural";
-import { AI_NOT_CONFIGURED, isJobActive, useAiStatus, useReading } from "../../services/ai";
+import { isJobActive, useAiStatus, useReading } from "../../services/ai";
 import { useDecks } from "../../services/decks";
 import {
   isGenerationActive,
@@ -16,6 +16,9 @@ import { overBudget, tooBigMessage } from "../ai/budget";
 import { CostConfirm } from "../ai/CostConfirm";
 import { Button } from "../ui/Button";
 import { ErrorNotice } from "../ui/ErrorNotice";
+
+const NOT_CONFIGURED =
+  "Making study material needs an Anthropic API key. Add ANTHROPIC_API_KEY to backend/.env and restart the backend.";
 
 const selectClass = "min-h-8 rounded-sm border border-line bg-paper px-2 text-sm";
 
@@ -61,6 +64,8 @@ function Block({
   const refocus = useRef(false);
 
   const data: GenerationEstimate | undefined = estimate.data;
+  // Showing the last answer while a new one loads; its numbers belong to other settings.
+  const stale = estimate.isPlaceholderData;
   const job = data?.job ?? null;
   const active = isGenerationActive(job);
 
@@ -103,18 +108,26 @@ function Block({
   let tooBig = false;
   if (data) {
     tooBig = overBudget(data.worst_case_cost_usd, data.budget.remaining_usd);
-    line =
-      data.groups > 0 && data.cached_groups === data.groups
-        ? "Already made, so it's free to run again."
-        : `About ${formatUsd(data.estimated_cost_usd)} · up to ${formatUsd(data.worst_case_cost_usd)}`;
+    if (stale) line = "Working out the cost…";
+    else
+      line =
+        data.groups > 0 && data.cached_groups === data.groups
+          ? "Already made, so it's free to run again."
+          : `About ${formatUsd(data.estimated_cost_usd)} · up to ${formatUsd(data.worst_case_cost_usd)}`;
   }
 
   let statusText: ReactNode = null;
   if (active && job) {
     const { done: n, total } = job.progress;
-    statusText = total > 0 ? `Generating… group ${n} of ${total}` : "Generating…";
+    statusText = total > 0 ? `Generating… part ${Math.min(n + 1, total)} of ${total}` : "Generating…";
   } else if (job?.status === "done") {
-    statusText = done(job);
+    const skipped = job.result?.skipped_groups ?? 0;
+    statusText = (
+      <>
+        {done(job)}
+        {skipped > 0 ? ` Claude skipped ${plural(skipped, "part", "parts")} of the lecture.` : ""}
+      </>
+    );
   }
 
   const failed = job?.status === "failed";
@@ -177,7 +190,7 @@ function Block({
           ref={button}
           variant="primary"
           className="mt-3"
-          disabled={anyActive || start.isPending || tooBig || blocked}
+          disabled={anyActive || start.isPending || tooBig || blocked || stale}
           aria-describedby={tooBig ? `${idPrefix}-too-big` : undefined}
           onClick={() => {
             start.reset();
@@ -189,7 +202,12 @@ function Block({
       ) : null}
       {data && confirming ? (
         <CostConfirm
-          message={`${question} for about ${formatUsd(data.estimated_cost_usd)}? You have ${formatUsd(data.budget.remaining_usd)} of ${formatUsd(data.budget.cap_usd)} left this month.`}
+          message={
+            stale
+              ? `${question}? Working out the cost…`
+              : `${question} for about ${formatUsd(data.estimated_cost_usd)}? You have ${formatUsd(data.budget.remaining_usd)} of ${formatUsd(data.budget.cap_usd)} left this month.`
+          }
+          confirmDisabled={stale}
           worstCaseUsd={data.worst_case_cost_usd}
           remainingUsd={data.budget.remaining_usd}
           pending={start.isPending}
@@ -247,7 +265,7 @@ export function GeneratePanel({
     return (
       <section aria-label="Make study material" className="mb-4 rounded-sm border border-line bg-paper-2 px-4 py-3">
         {heading}
-        <p className="mt-1 text-sm">{AI_NOT_CONFIGURED}</p>
+        <p className="mt-1 text-sm">{NOT_CONFIGURED}</p>
       </section>
     );
   }
@@ -293,7 +311,7 @@ export function GeneratePanel({
                       {d.name}
                     </option>
                   ))}
-                  <option value="new">New deck: {lectureTitle}</option>
+                  <option value="new">New deck: {deckName}</option>
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
@@ -326,7 +344,8 @@ export function GeneratePanel({
                 ? "No new cards: they're already in this deck."
                 : "No cards could be made from this lecture.";
             }
-            const text = `Added ${plural(added, "card", "cards")} to the deck (${job.result?.weak ?? 0} weak). `;
+            const name = deckList.find((d) => d.id === deckId)?.name ?? "the deck";
+            const text = `Added ${plural(added, "card", "cards")} to ${name} (${job.result?.weak ?? 0} weak). `;
             return (
               <>
                 {text}
@@ -386,7 +405,9 @@ export function GeneratePanel({
           buttonLabel={hasSummary ? "Generate again" : "Generate"}
           anyActive={anyActive}
           onEstimate={report}
-          done={() => "Summary updated."}
+          done={(job) =>
+            (job.result?.added ?? 0) > 0 ? "Summary updated." : "No summary could be made from this lecture."
+          }
         />
       </div>
     </section>

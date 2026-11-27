@@ -90,6 +90,17 @@ describe("UsagePage", () => {
     expect(screen.getByRole("table", { name: "By day" })).toBeInTheDocument();
   });
 
+  it("labels the generation operations", async () => {
+    const row = (operation: string) => ({ operation, calls: 1, input_tokens: 10, output_tokens: 5, cost_usd: "0.001" });
+    respond = (month) =>
+      usage(month, { by_operation: [row("generate_cards"), row("generate_quiz"), row("generate_summary")] });
+    renderPage();
+    const byOp = await screen.findByRole("table", { name: "By operation" });
+    expect(within(byOp).getByText("Card generation")).toBeInTheDocument();
+    expect(within(byOp).getByText("Quiz generation")).toBeInTheDocument();
+    expect(within(byOp).getByText("Summary")).toBeInTheDocument();
+  });
+
   it("shows an empty state", async () => {
     respond = empty;
     renderPage();

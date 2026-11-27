@@ -78,7 +78,7 @@ function DecksSection({ subjectId }: { subjectId: number }) {
                 {deck.name}
               </Link>
               <p className="text-sm text-ink-muted">
-                {deck.counts.approved} approved · {deck.counts.draft} drafts
+                {deck.counts.approved} approved · {plural(deck.counts.draft, "draft", "drafts")}
               </p>
             </li>
           ))}

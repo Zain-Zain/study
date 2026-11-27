@@ -128,7 +128,7 @@ describe("GeneratePanel", () => {
     await user.click(screen.getByRole("button", { name: "Confirm" }));
     await vi.waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(posts()[0][1].body)).toEqual({ count: 40, kinds: "cloze", new_deck_name: "Linear Regression" });
-    const region = within(block("Cards")).getByText("Generating… group 0 of 4").closest("[aria-live='polite']");
+    const region = within(block("Cards")).getByText("Generating… part 1 of 4").closest("[aria-live='polite']");
     expect(region).toHaveFocus();
     expect(region).toHaveAttribute("tabindex", "-1");
   });
@@ -169,7 +169,7 @@ describe("GeneratePanel", () => {
   it("shows progress while running, announced politely, and disables every Generate button", async () => {
     est.cards = estimate({ job: job("running", { progress: { done: 2, total: 4 } }) });
     renderPanel();
-    const text = await screen.findByText("Generating… group 2 of 4");
+    const text = await screen.findByText("Generating… part 3 of 4");
     expect(text.closest("[aria-live='polite']")).not.toBeNull();
     expect(screen.getByRole("progressbar", { name: "Cards progress" })).toHaveAttribute("aria-valuenow", "2");
     expect(screen.getByText("Wait for the current job to finish.")).toBeInTheDocument();
@@ -186,11 +186,12 @@ describe("GeneratePanel", () => {
   });
 
   it("links to the deck when cards are done", async () => {
+    decks = [{ id: 5, name: "Week 1" }];
     est.cards = estimate({
       job: job("done", { result: { added: 18, weak: 3, dropped: { duplicate: 1 }, deck_id: 5 } }),
     });
     renderPanel();
-    expect(await screen.findByText(/Added 18 cards to the deck \(3 weak\)\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Added 18 cards to Week 1 \(3 weak\)\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Review them" })).toHaveAttribute("href", "/library/decks/5");
   });
 
@@ -226,10 +227,45 @@ describe("GeneratePanel", () => {
   });
 
   it("reports a finished summary and offers to generate again", async () => {
-    est.summary = estimate({ job: job("done", { result: { sections: 3 } }) });
+    est.summary = estimate({ job: job("done", { result: { added: 3, sections: 3 } }) });
     renderPanel(true);
     expect(await screen.findByText("Summary updated.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate again" })).toBeEnabled();
+  });
+
+  it("says when no summary could be made", async () => {
+    est.summary = estimate({ job: job("done", { result: { added: 0, sections: 0 } }) });
+    renderPanel(true);
+    expect(await screen.findByText("No summary could be made from this lecture.")).toBeInTheDocument();
+  });
+
+  it("mentions parts Claude skipped", async () => {
+    est.quiz = estimate({ job: job("done", { result: { added: 4, quiz_id: 9, skipped_groups: 1 } }) });
+    est.summary = estimate({ job: job("done", { result: { added: 2, skipped_groups: 2 } }) });
+    renderPanel();
+    expect(await screen.findByText(/Quiz ready\..*Claude skipped 1 part of the lecture\./)).toBeInTheDocument();
+    expect(await screen.findByText("Summary updated. Claude skipped 2 parts of the lecture.")).toBeInTheDocument();
+  });
+
+  it("holds Generate and Confirm while the estimate for new settings loads", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Generate quiz" }));
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const before = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (/generate\/quiz\?count=20/.test(url)) await gate;
+      return before(url, init);
+    });
+    await user.selectOptions(screen.getByRole("combobox", { name: "Questions" }), "20");
+    expect(await screen.findByText(/Make a 20-question quiz\? Working out the cost…/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(within(block("Quiz")).getByText("Working out the cost…")).toBeInTheDocument();
+    release();
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "Confirm" })).toBeEnabled());
+    expect(screen.getByText(/Make a 20-question quiz for about \$0\.04/)).toBeInTheDocument();
   });
 
   it("offers Generate when there is no summary", async () => {
@@ -279,7 +315,11 @@ describe("GeneratePanel", () => {
   it("explains the missing API key and offers no Generate buttons", async () => {
     configured = false;
     renderPanel();
-    expect(await screen.findByText(/needs an Anthropic API key/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Making study material needs an Anthropic API key. Add ANTHROPIC_API_KEY to backend/.env and restart the backend.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

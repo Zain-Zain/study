@@ -73,17 +73,27 @@ describe("CardView", () => {
     expect(screen.queryByText(/\{\{/)).not.toBeInTheDocument();
   });
 
+  it("highlights a cloze span that runs across a line break", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <CardView card={card({ type: "cloze", front: "OLS minimises {{c1::squared\nresiduals}} always", back: "" })} />
+      </MemoryRouter>,
+    );
+    expect(container.querySelector("mark")?.textContent).toBe("squared\nresiduals");
+    expect(container.textContent).not.toMatch(/\{\{/);
+  });
+
   it("shows weak badge, chips and lecture title", () => {
     render(<MemoryRouter><CardView card={card({ support: "weak" })} /></MemoryRouter>);
     expect(screen.getByText("Weak support")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "S12" })).toHaveAttribute("href", "/library/lectures/7#slide-12");
+    expect(screen.getByRole("link", { name: "Slide 12" })).toHaveAttribute("href", "/library/lectures/7#slide-12");
     expect(screen.getByText("Linear Regression")).toBeInTheDocument();
   });
 
   it("says lecture deleted when the lecture is gone", () => {
     render(<MemoryRouter><CardView card={card({ lecture_id: null, lecture_title: null })} /></MemoryRouter>);
     expect(screen.getByText("lecture deleted")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "S3" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Slide 3" })).not.toBeInTheDocument();
     expect(screen.getByText("S3")).toBeInTheDocument();
   });
 });

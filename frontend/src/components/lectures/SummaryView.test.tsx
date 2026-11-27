@@ -39,9 +39,9 @@ describe("SummaryView", () => {
     expect(screen.getByRole("heading", { name: "Summary", level: 2 })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Least squares", level: 3 })).toBeInTheDocument();
     expect(screen.getAllByRole("list").some((l) => within(l).queryByText("Closed form exists"))).toBe(true);
-    const chip = screen.getByRole("link", { name: "S3" });
+    const chip = screen.getByRole("link", { name: "Slide 3" });
     expect(chip).toHaveAttribute("href", "/library/lectures/7#slide-3");
-    expect(screen.getByRole("link", { name: "S9" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Slide 9" })).toBeInTheDocument();
   });
 
   it("says so when there is no summary yet", async () => {

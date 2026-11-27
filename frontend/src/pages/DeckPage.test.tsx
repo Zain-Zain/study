@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -243,6 +243,30 @@ describe("DeckPage", () => {
     await user.keyboard("jr");
     await waitFor(() => expect(screen.getByRole("tablist")).toHaveFocus());
     expect(screen.getByRole("status")).toHaveTextContent("Rejected. 0 cards left.");
+  });
+
+  it("ignores a held key: a repeat keydown does nothing", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Question 1");
+    await user.keyboard("j");
+    fireEvent.keyDown(window, { key: "a", repeat: true });
+    fireEvent.keyDown(window, { key: "r", repeat: true });
+    expect(calls("PATCH")).toHaveLength(0);
+    expect(screen.getByText("Question 1")).toBeInTheDocument();
+  });
+
+  it("keeps the card and announces nothing when approving fails", async () => {
+    patchError = json(500, { error: { code: "internal_error", message: "Something went wrong." } });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Question 1");
+    await user.keyboard("ja");
+    await waitFor(() => expect(calls("PATCH")).toHaveLength(1));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByText("Question 1")).toBeInTheDocument();
+    expect(screen.getByText("Question 1").closest("li")).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("status")).not.toHaveTextContent("Approved");
   });
 
   it("j moves real focus to the selected card", async () => {

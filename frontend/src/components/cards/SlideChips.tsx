@@ -9,10 +9,13 @@ export function SlideChips({ lectureId, slides }: { lectureId: number | null; sl
       {slides.map((n) => (
         <li key={n}>
           {lectureId === null ? (
-            <span className={`${chip} text-ink-muted`}>S{n}</span>
+            <span aria-label={`Slide ${n}`} className={`${chip} text-ink-muted`}>
+              S{n}
+            </span>
           ) : (
             <Link
               to={`/library/lectures/${lectureId}#slide-${n}`}
+              aria-label={`Slide ${n}`}
               className={`${chip} text-accent hover:bg-paper-2 hover:underline`}
             >
               S{n}

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { Card } from "../../types/api";
 import { SlideChips } from "./SlideChips";
 
-const CLOZE = /\{\{c\d+::(.*?)\}\}/g;
+const CLOZE = /\{\{c\d+::([\s\S]*?)\}\}/g;
 
 export function ClozeText({ text }: { text: string }) {
   const parts: ReactNode[] = [];

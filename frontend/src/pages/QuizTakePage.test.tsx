@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -106,6 +106,20 @@ describe("QuizTakePage", () => {
     input.remove();
   });
 
+  it("ignores repeated keys for choosing and checking", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("heading", { name: "Stem 1" });
+    fireEvent.keyDown(window, { key: "2", repeat: true });
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+    await user.keyboard("2");
+    expect(screen.getByRole("radio", { name: /Beta 1/ })).toBeChecked();
+    fireEvent.keyDown(window, { key: "Enter", repeat: true });
+    expect(answers()).toHaveLength(0);
+    fireEvent.keyDown(window, { key: "Enter" });
+    await waitFor(() => expect(answers()).toHaveLength(1));
+  });
+
   it("Enter does nothing until an option is chosen", async () => {
     const user = userEvent.setup();
     renderPage();
@@ -128,7 +142,7 @@ describe("QuizTakePage", () => {
     expect(screen.getByRole("radio", { name: /Alpha 1/ }).closest("label")).toHaveTextContent("Correct");
     expect(screen.getByRole("radio", { name: /Beta 1/ }).closest("label")).toHaveTextContent("Your answer");
     for (const radio of screen.getAllByRole("radio")) expect(radio).toBeDisabled();
-    expect(screen.getByRole("link", { name: "S11" })).toHaveAttribute("href", "/library/lectures/7#slide-11");
+    expect(screen.getByRole("link", { name: "Slide 11" })).toHaveAttribute("href", "/library/lectures/7#slide-11");
   });
 
   it("keys do not change the answer once it is checked", async () => {

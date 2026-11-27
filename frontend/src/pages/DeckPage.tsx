@@ -163,11 +163,18 @@ function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardStatus; t
     if (card.status === next) return;
     const index = list.findIndex((c) => c.id === card.id);
     const neighbour = list[index + 1] ?? list[index - 1] ?? null;
-    update.mutate({ id: card.id, status: next }, { onSuccess: () => setSelectedId(neighbour?.id ?? null) });
-    setSelectedId(neighbour?.id ?? null);
-    focusId.current = neighbour?.id ?? -1;
+    if (update.isPending) return;
     const verb = next === "approved" ? "Approved" : next === "rejected" ? "Rejected" : "Moved to drafts";
-    announce(`${verb}. ${plural(list.length - 1, "card", "cards")} left.`);
+    update.mutate(
+      { id: card.id, status: next },
+      {
+        onSuccess: () => {
+          setSelectedId(neighbour?.id ?? null);
+          focusId.current = neighbour?.id ?? -1;
+          announce(`${verb}. ${plural(list.length - 1, "card", "cards")} left.`);
+        },
+      },
+    );
   }
 
   function startEdit(card: Card) {
@@ -183,7 +190,8 @@ function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardStatus; t
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey || isTyping(event.target) || busy) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || isTyping(event.target) || busy) return;
+      if (update.isPending) return;
       const index = list.findIndex((c) => c.id === selectedId);
       const current = index >= 0 ? list[index] : undefined;
       if (event.key === "j" || event.key === "k") {

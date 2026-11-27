@@ -10,6 +10,8 @@ interface Props {
   onConfirm: () => void;
   onCancel: () => void;
   pending?: boolean;
+  /** Disables Confirm only, for example while the estimate is out of date. */
+  confirmDisabled?: boolean;
   confirmLabel?: string;
   /** The caller's status region. It takes focus after confirming, since the Confirm button goes away. */
   statusRef: RefObject<HTMLElement | null>;
@@ -26,6 +28,7 @@ export function CostConfirm({
   onConfirm,
   onCancel,
   pending = false,
+  confirmDisabled = false,
   confirmLabel = "Confirm",
   statusRef,
   tooBigText,
@@ -50,7 +53,7 @@ export function CostConfirm({
       <div className="flex gap-2">
         <Button
           variant="primary"
-          disabled={pending || tooBig}
+          disabled={pending || tooBig || confirmDisabled}
           onClick={() => {
             onConfirm();
             statusRef.current?.focus();

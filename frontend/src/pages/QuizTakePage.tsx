@@ -92,7 +92,7 @@ export default function QuizTakePage() {
 
   const onKey = (e: KeyboardEvent) => {
     if (finished || !question || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (isTyping(e.target)) return;
+    if (isTyping(e.target) || e.repeat) return;
     if (!result && /^[1-4]$/.test(e.key)) {
       const n = Number(e.key) - 1;
       if (n < question.options.length) setChosen(n);

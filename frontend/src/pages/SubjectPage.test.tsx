@@ -206,6 +206,12 @@ describe("SubjectPage", () => {
     expect(await screen.findByRole("link", { name: "Finals" })).toHaveAttribute("href", "/library/decks/3");
   });
 
+  it("uses the singular for one draft", async () => {
+    decks = [{ id: 2, subject_id: 1, name: "Midterm", counts: { draft: 1, approved: 12, rejected: 1 } }];
+    renderPage();
+    expect(await screen.findByText("12 approved · 1 draft")).toBeInTheDocument();
+  });
+
   it("returns focus to New deck after cancel and create", async () => {
     const user = userEvent.setup();
     renderPage();
