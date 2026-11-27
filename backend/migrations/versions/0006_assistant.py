@@ -31,6 +31,9 @@ def upgrade() -> None:
         sa.Column("text", sa.Text(), nullable=False),
         sa.Column("embedding", sa.LargeBinary(), nullable=True),
         sa.PrimaryKeyConstraint("id", name="pk_chunks"),
+        sa.UniqueConstraint(
+            "lecture_id", "slide_number", "position", name="uq_chunks_lecture_slide_position"
+        ),
         _fk("chunks", "user_id", "users", "CASCADE"),
         _fk("chunks", "lecture_id", "lectures", "CASCADE"),
     )

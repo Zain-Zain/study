@@ -108,8 +108,10 @@ def _fake_embed(texts):
 
 @pytest.fixture(autouse=True)
 def _fake_embedder():
+    from app.retrieval import index
     from app.retrieval.embed import set_embedder
 
     set_embedder(_fake_embed)
+    index._attempted.clear()
     yield
     set_embedder(None)

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AnswerText } from "../components/assistant/AnswerText";
 import AssistantPage from "./AssistantPage";
 
 const json = (status: number, body: unknown) =>
@@ -64,7 +65,7 @@ beforeEach(() => {
       if (r.ok) {
         messages = [
           { id: 1, role: "user", content: "what?", citations: [], created_at: "x" },
-          { id: 2, role: "assistant", content: "Stored [1] answer", citations: [src], created_at: "x" },
+          { id: 2, role: "assistant", content: "Stored [S1] answer", citations: [src], created_at: "x" },
         ];
       }
       return r;
@@ -94,8 +95,8 @@ describe("AssistantPage", () => {
       stream(
         [
           ev("sources", { sources: [src] }),
-          ev("delta", { text: "Mitochondria [1] make " }),
-          ev("delta", { text: "energy [2]." }),
+          ev("delta", { text: "Mitochondria [S1] make " }),
+          ev("delta", { text: "energy [S2]." }),
         ],
         hold,
         [ev("done", { message_id: 2, citations: [src], removed: [2] })],
@@ -109,7 +110,7 @@ describe("AssistantPage", () => {
     await waitFor(() =>
       expect(screen.getByText(/make/, { selector: "p" })).toHaveTextContent("Mitochondria S3 make energy."),
     );
-    expect(screen.queryByText(/\[2\]/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\[S2\]/)).not.toBeInTheDocument();
     release();
     expect(await screen.findByText(/Stored/)).toBeInTheDocument();
   });
@@ -124,8 +125,10 @@ describe("AssistantPage", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
     await screen.findByText("partial");
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-    expect(box).toBeDisabled();
+    expect(box).toHaveAttribute("readonly");
+    expect(box).toHaveAttribute("aria-busy", "true");
     release();
+    await waitFor(() => expect(box).toHaveFocus());
   });
 
   it("sends on Enter but not Shift+Enter", async () => {
@@ -147,6 +150,17 @@ describe("AssistantPage", () => {
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("alert")).toHaveTextContent("Monthly budget reached.");
     expect(screen.getByRole("link", { name: "See usage" })).toHaveAttribute("href", "/usage");
+    expect(screen.getByRole("textbox", { name: "Your question" })).toHaveValue("what?");
+  });
+
+  it("leaves plain [0] as text", () => {
+    render(
+      <MemoryRouter>
+        <AnswerText text="Use arr[0] and [S1]" citations={[src]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/arr\[0\]/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cells, slide 3" })).toBeInTheDocument();
   });
 
   it("deletes a conversation after confirming", async () => {

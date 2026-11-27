@@ -130,3 +130,18 @@ def test_hostile_queries_do_not_raise(db, user, query):
 
 def test_fts_query_shape():
     assert fts_query('a "Foo" b2-c') == '"foo" OR "b2"'
+
+
+def test_ensure_indexed_does_not_retry_an_empty_lecture(db, user):
+    lecture = make_lecture(db, user, [""])
+    calls = []
+    real = reindex_lecture
+    from app.retrieval import index
+
+    index.reindex_lecture = lambda d, i: (calls.append(i), real(d, i))[1]
+    try:
+        ensure_indexed(db, user)
+        ensure_indexed(db, user)
+    finally:
+        index.reindex_lecture = real
+    assert calls == [lecture.id]

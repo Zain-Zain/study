@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import type { Citation } from "../../types/api";
 
-/** Renders [n] as slide chips. Numbers that are not real sources are dropped. */
+/** Renders [S<n>] as slide chips. Numbers that are not real sources are dropped. */
 export function AnswerText({ text, citations }: { text: string; citations: Citation[] }) {
   const byN = new Map(citations.map((c) => [c.n, c]));
   return (
@@ -11,8 +11,8 @@ export function AnswerText({ text, citations }: { text: string; citations: Citat
         .filter((p) => p.trim())
         .map((para, i) => (
           <p key={i} className="whitespace-pre-wrap break-words">
-            {para.split(/(\s?\[\d+\])/).map((part, j) => {
-              const m = /^\s?\[(\d+)\]$/.exec(part);
+            {para.split(/(\s?\[S\d+\])/).map((part, j) => {
+              const m = /^\s?\[S(\d+)\]$/.exec(part);
               if (!m) return part;
               const c = byN.get(Number(m[1]));
               if (!c) return null;

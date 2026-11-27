@@ -35,6 +35,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
   const [error, setError] = useState<unknown>(null);
   const [announce, setAnnounce] = useState("");
   const abort = useRef<AbortController | null>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const streaming = pending !== null;
 
   useEffect(() => () => abort.current?.abort(), []);
@@ -48,6 +49,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
     const controller = new AbortController();
     abort.current = controller;
     let id = conversationId;
+    let started = false;
     try {
       if (id === undefined) {
         const [kind, value] = scope.split(":");
@@ -66,6 +68,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
         { content: question },
         controller.signal,
       )) {
+        started = true;
         const d = data as Record<string, unknown>;
         if (event === "sources") state.sources = d.sources as Citation[];
         else if (event === "delta") state.answer += d.text as string;
@@ -73,7 +76,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
         else if (event === "done") {
           // The stored text is the source of truth, so refetch it before dropping the stream.
           await client.invalidateQueries({ queryKey: ["conversation", id] });
-          setAnnounce(state.answer.replace(/\s*\[\d+\]/g, ""));
+          setAnnounce(state.answer.replace(/\s*\[S\d+\]/g, ""));
           break;
         }
         setPending({ ...state });
@@ -81,9 +84,11 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(e);
+      if (!started) setText(question); // the ask failed before any answer: keep what they typed
       if (id !== undefined) void client.invalidateQueries({ queryKey: ["conversation", id] });
     }
     setPending(null);
+    input.current?.focus();
   }
 
   const shown = pending && pending.conversationId === conversationId ? pending : null;
@@ -165,7 +170,9 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
             rows={2}
             maxLength={2000}
             value={text}
-            disabled={streaming}
+            ref={input}
+            readOnly={streaming}
+            aria-busy={streaming}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

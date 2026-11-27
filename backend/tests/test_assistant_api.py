@@ -27,7 +27,7 @@ def make_client(keyed, *queued):
 
 @pytest.fixture
 def api(keyed):
-    c = make_client(keyed, (200, sse_body(["Gradient descent ", "steps downhill [1] ", "and [9]."])))
+    c = make_client(keyed, (200, sse_body(["Gradient descent ", "steps downhill [S1] ", "and [S9] and arr[0]."])))
     yield c
     c.__exit__(None, None, None)
 
@@ -76,14 +76,14 @@ def test_stream_order_and_citations(api):
     detail = api.get(f"/api/assistant/conversations/{cid}").json()
     assert detail["title"] == "What is gradient descent?"
     assert [m["role"] for m in detail["messages"]] == ["user", "assistant"]
-    assert detail["messages"][1]["content"] == "Gradient descent steps downhill [1] and ."
+    assert detail["messages"][1]["content"] == "Gradient descent steps downhill [S1] and  and arr[0]."
     assert detail["messages"][1]["id"] == done["message_id"]
     [row] = usage_rows(api)
     assert (row.operation, row.input_tokens, row.output_tokens, row.status) == (
         "assistant", 100, 20, "ok")
     body = api.fake.requests[0]
     assert body["stream"] is True and body["output_config"] == {"effort": "low"}
-    assert "[1] Lecture, slide" in body["messages"][-1]["content"]
+    assert "[S1] Lecture, slide" in body["messages"][-1]["content"]
 
 
 def test_history_capped_at_six(api):
@@ -97,6 +97,20 @@ def test_history_capped_at_six(api):
     ask(api, cid)
     sent = api.fake.requests[0]["messages"]
     assert [m["content"] for m in sent[:-1]] == [f"m{i}" for i in range(4, 10)]
+
+
+def test_history_drops_leading_assistant_and_merges_same_role(api):
+    seed(api)
+    cid = conv(api)
+    with api.app.state.session_factory() as db:
+        for role, content in [("assistant", "a0"), ("user", "u1"), ("user", "u2"),
+                              ("assistant", "a3")]:
+            db.add(Message(conversation_id=cid, role=role, content=content))
+        db.commit()
+    ask(api, cid)
+    sent = api.fake.requests[0]["messages"]
+    assert [(m["role"], m["content"]) for m in sent[:-1]] == [
+        ("user", "u1\n\nu2"), ("assistant", "a3")]
 
 
 def test_budget_reached_is_json_and_stores_nothing(keyed):
@@ -184,3 +198,16 @@ def test_scope_is_passed_to_search(api, monkeypatch):
     monkeypatch.setattr(svc, "search", spy)
     ask(api, conv(api, lecture_id=lecture_id))
     assert seen == {"subject_id": None, "lecture_id": lecture_id}
+
+
+def test_failure_after_streaming_is_internal_error_event(api, monkeypatch):
+    seed(api)
+    cid = conv(api)
+
+    def boom(*a, **k):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr("app.services.assistant.finish_answer", boom)
+    ev = events(ask(api, cid))
+    assert ev[-1] == ("error", {"code": "internal_error",
+                                "message": "Something went wrong. Try again."})

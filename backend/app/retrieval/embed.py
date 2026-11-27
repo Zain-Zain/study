@@ -1,4 +1,6 @@
 import logging
+import threading
+import time
 from collections.abc import Callable
 
 import numpy as np
@@ -9,6 +11,9 @@ MODEL_NAME = "BAAI/bge-small-en-v1.5"
 
 _embedder: Callable[[list[str]], list] | None = None
 _model = None
+_model_lock = threading.Lock()
+_failed_at: float | None = None
+RETRY_AFTER_S = 600.0  # shortcut: a failed model load is not retried for 10 minutes; restart to force
 
 
 def set_embedder(fn: Callable[[list[str]], list] | None) -> None:
@@ -17,11 +22,19 @@ def set_embedder(fn: Callable[[list[str]], list] | None) -> None:
 
 
 def _fastembed(texts: list[str]) -> list:
-    global _model
-    if _model is None:
-        from fastembed import TextEmbedding  # lazy: the first use downloads the model
+    global _model, _failed_at
+    with _model_lock:
+        if _model is None:
+            if _failed_at is not None and time.monotonic() - _failed_at < RETRY_AFTER_S:
+                raise RuntimeError("embedding model failed to load recently")
+            try:
+                # lazy: the first use downloads the model
+                from fastembed import TextEmbedding
 
-        _model = TextEmbedding(MODEL_NAME)
+                _model = TextEmbedding(MODEL_NAME)
+            except Exception:
+                _failed_at = time.monotonic()
+                raise
     return list(_model.embed(texts))
 
 

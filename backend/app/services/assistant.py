@@ -60,7 +60,7 @@ def _source(n: int, hit: Hit) -> dict:
 
 
 def clean_citations(text: str, hits: list[Hit]) -> tuple[str, list[dict], list[int]]:
-    """Drop `[n]` markers outside 1..len(hits); return the text, valid citations, removed ns."""
+    """Drop `[S<n>]` markers outside 1..len(hits); return the text, valid citations, removed ns."""
     removed: list[int] = []
     cited: list[int] = []
 
@@ -74,8 +74,21 @@ def clean_citations(text: str, hits: list[Hit]) -> tuple[str, list[dict], list[i
             removed.append(n)
         return ""
 
-    cleaned = re.sub(r"\[(\d+)\]", sub, text)
+    cleaned = re.sub(r"\[S(\d+)\]", sub, text)
     return cleaned, [_source(n, hits[n - 1]) for n in cited], sorted(removed)
+
+
+def _history(messages: list[Message]) -> list[dict]:
+    """The API needs the first turn to be the user's and roles to alternate."""
+    out: list[dict] = []
+    for m in messages:
+        if not out and m.role != "user":
+            continue
+        if out and out[-1]["role"] == m.role:
+            out[-1]["content"] += "\n\n" + m.content
+        else:
+            out.append({"role": m.role, "content": m.content})
+    return out
 
 
 @dataclass
@@ -95,10 +108,9 @@ def start_answer(
     if not db.scalar(select(func.count()).select_from(Chunk).where(*scope)):
         raise AppError(409, "nothing_to_search", "There are no processed lectures to search yet.")
     hits = search(db, user, question, subject_id=conv.subject_id, lecture_id=conv.lecture_id)
-    history = [{"role": m.role, "content": m.content}
-               for m in list_messages(db, conv)[-HISTORY_MESSAGES:]]
+    history = _history(list_messages(db, conv)[-HISTORY_MESSAGES:])
     sources = "\n\n".join(
-        f"[{n}] {h.lecture_title}, slide {h.slide}\n{h.text}" for n, h in enumerate(hits, 1)
+        f"[S{n}] {h.lecture_title}, slide {h.slide}\n{h.text}" for n, h in enumerate(hits, 1)
     )
     prompt = f"Sources:\n{sources or '(none found)'}\n\nQuestion: {question}"
     messages = [*history, {"role": "user", "content": prompt}]

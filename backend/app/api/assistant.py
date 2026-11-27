@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import StreamingResponse
@@ -15,6 +16,8 @@ from app.schemas.assistant import (
     MessageCreate,
 )
 from app.services import assistant as service
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -90,5 +93,10 @@ def ask(
                                 "removed": removed})
         except AiError as exc:
             yield _sse("error", {"code": exc.code, "message": exc.message})
+        except Exception:
+            log.exception("assistant answer failed")
+            yield _sse("error", {"code": "internal_error", "message": "Something went wrong. Try again."})
+        finally:
+            answer.stream.close()  # books usage now if the client disconnected
 
     return StreamingResponse(events(), media_type="text/event-stream")

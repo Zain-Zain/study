@@ -299,6 +299,7 @@ class AnthropicService:
                              settings.anthropic_model, estimated_input_tokens, max_tokens),
                          cost_estimated=True)
 
+        delivered = False  # once text reached the caller, tokens were billed: book the worst case
         try:
             client = self._get_client()
             if timeout_s is not None:
@@ -310,21 +311,33 @@ class AnthropicService:
                 messages=messages,
                 output_config={"effort": effort},
             ) as stream:
-                yield from stream.text_stream
+                for piece in stream.text_stream:
+                    delivered = True
+                    yield piece
                 final = stream.get_final_message()
-        except anthropic.AnthropicError as exc:
-            mapped = self._map_error(exc)
-            if isinstance(exc, anthropic.APIConnectionError):
-                fail(mapped.code, getattr(exc, "request_id", None))
-            else:
-                self._record(**ctx, usage=None,
-                             latency_ms=int((time.monotonic() - started) * 1000),
-                             status="error", error_code=mapped.code,
-                             request_id=getattr(exc, "request_id", None))
-            raise mapped from exc
         except GeneratorExit:
             fail("client_closed")
             raise
+        except Exception as exc:
+            request_id = getattr(exc, "request_id", None)
+            if isinstance(exc, anthropic.AnthropicError):
+                mapped = self._map_error(exc)
+                code = mapped.code
+            else:
+                mapped, code = None, "stream_failed"
+            if delivered or isinstance(exc, anthropic.APIConnectionError):
+                fail(code, request_id)
+            else:
+                self._record(**ctx, usage=None,
+                             latency_ms=int((time.monotonic() - started) * 1000),
+                             status="error", error_code=code, request_id=request_id)
+            if mapped is None:
+                raise
+            raise mapped from exc
+
+        if final.stop_reason is None:  # the stream ended early; the usage seen so far is partial
+            fail("stream_incomplete")
+            raise AiUnavailable()
 
         refused = final.stop_reason == "refusal"
         self._record(**ctx, usage=final.usage.model_dump() if final.usage else None,

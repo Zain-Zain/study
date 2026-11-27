@@ -267,7 +267,7 @@ def test_usage_write_failure_is_ai_unavailable(keyed, factory, db, user, caplog,
 
     monkeypatch.setattr(service_module, "record_usage", boom)
     caplog.set_level(logging.INFO)
-    with pytest.raises(AiUnavailable) as info:
+    with pytest.raises(AiError) as info:
         call(make_service(keyed, factory, FakeAnthropic()), db, user)
     assert isinstance(info.value.__cause__, OperationalError)
     infos = [r for r in caplog.records if r.levelno == logging.INFO and "ai call" in r.message]
@@ -491,6 +491,40 @@ def test_stream_text_yields_deltas_and_records_once(keyed, factory, db, user):
     assert (row.operation, row.input_tokens, row.output_tokens, row.status) == (
         "assistant", 50, 7, "ok")
     assert "thinking" not in fake.requests[0]
+
+
+def _stream(keyed, factory, db, user, body):
+    return make_service(keyed, factory, FakeAnthropic((200, body))).stream_text(
+        db, user=user, operation="assistant", lecture_id=None, system="s",
+        messages=[{"role": "user", "content": "hi"}], max_tokens=100, effort="low",
+        estimated_input_tokens=10,
+    )
+
+
+def test_stream_text_in_stream_error_after_text_books_worst_case(keyed, factory, db, user):
+    from tests.anthropic_fake import sse_body
+
+    body = sse_body(["Hel"]).split("event: content_block_stop")[0] + (
+        'event: error\ndata: {"type": "error", "error": '
+        '{"type": "overloaded_error", "message": "x"}}\n\n'
+    )
+    stream = _stream(keyed, factory, db, user, body)
+    assert next(stream) == "Hel"
+    with pytest.raises(AiError):
+        next(stream)
+    [row] = rows(factory)
+    assert row.status == "error" and row.cost_estimated and row.cost_usd > 0
+
+
+def test_stream_text_without_message_stop_books_worst_case_once(keyed, factory, db, user):
+    from tests.anthropic_fake import sse_body
+
+    body = sse_body(["Hel", "lo"]).split("event: message_delta")[0]
+    stream = _stream(keyed, factory, db, user, body)
+    with pytest.raises(AiUnavailable):
+        list(stream)
+    [row] = rows(factory)
+    assert row.status == "error" and row.cost_estimated and row.cost_usd > 0
 
 
 def test_stream_text_checks_run_before_streaming(keyed, factory, db, user):
