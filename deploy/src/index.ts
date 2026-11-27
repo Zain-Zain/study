@@ -39,16 +39,26 @@ export class AppContainer extends Container<Env> {
       SECRETS.flatMap((k) => (env[k] ? [[k, env[k]]] : [])),
     ) as Record<string, string>;
   }
+
+  // fetch() only starts the container when it isn't healthy; widen that start's 20s port wait,
+  // since uvicorn binds only after the migrations ran (and Neon may be waking up)
+  override async startAndWaitForPorts(ports?: any, cancellationOptions?: any, startOptions?: any) {
+    if (typeof ports === "object" && ports !== null && !Array.isArray(ports)) {
+      return super.startAndWaitForPorts({
+        ...ports,
+        cancellationOptions: { portReadyTimeoutMS: 120_000, ...ports.cancellationOptions },
+      });
+    }
+    return super.startAndWaitForPorts(
+      ports,
+      { portReadyTimeoutMS: 120_000, ...cancellationOptions },
+      startOptions,
+    );
+  }
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const container = getContainer(env.APP, "main");
-    // the default 20s port wait is too short: uvicorn only binds after the migrations ran
-    await container.startAndWaitForPorts({
-      ports: 8080,
-      cancellationOptions: { portReadyTimeoutMS: 120_000 },
-    });
-    return container.fetch(request);
+    return getContainer(env.APP, "main").fetch(request);
   },
 };
