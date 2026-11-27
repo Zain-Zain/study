@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "react-router";
+import { formatInterval } from "../../lib/interval";
 import { plural } from "../../lib/plural";
 import { useApproveSupported, useCards, useCreateCard, useUpdateCard } from "../../services/decks";
 import type { Card, CardStatus, Deck } from "../../types/api";
@@ -11,6 +12,14 @@ import { fieldMessage } from "../ui/fieldMessage";
 import { Spinner } from "../ui/Spinner";
 import { CardEditor } from "./CardEditor";
 import { CardView } from "./CardView";
+
+function dueLabel(card: Card) {
+  if (!card.due_at) return "New";
+  const endOfToday = new Date();
+  endOfToday.setHours(23, 59, 59, 999);
+  const due = new Date(card.due_at);
+  return due <= endOfToday ? "Due today" : `Due ${due.toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+}
 
 const EMPTY: Record<CardStatus, string> = {
   draft: "No drafts. Generate cards from a lecture page.",
@@ -240,6 +249,12 @@ export function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardSt
                 ) : (
                   <>
                     <CardView card={card} />
+                    {card.status === "approved" ? (
+                      <p className="mt-2 font-mono text-xs text-ink-muted">
+                        {dueLabel(card)}
+                        {card.due_at ? ` · every ${formatInterval(card.interval_days)}` : ""}
+                      </p>
+                    ) : null}
                     <div className="mt-3 flex flex-wrap gap-2">
                       {card.status !== "approved" ? (
                         <Button variant={card.status === "draft" ? "primary" : "secondary"} onClick={() => setStatus(card, "approved")}>

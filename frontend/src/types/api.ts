@@ -131,6 +131,9 @@ export interface Card {
   status: CardStatus;
   origin: "ai" | "user";
   support: "supported" | "weak";
+  due_at: string | null;
+  interval_days: number;
+  repetitions: number;
   created_at: string;
   updated_at: string;
 }
@@ -256,6 +259,13 @@ export interface Dashboard {
   streak_days: number;
   activity: { date: string; reviews: number }[];
   decks: DashboardDeck[];
+  recent_quizzes: {
+    id: number;
+    title: string;
+    lecture_title: string | null;
+    last_score: { correct: number; total: number } | null;
+    created_at: string;
+  }[];
   retention_30d: number | null;
 }
 

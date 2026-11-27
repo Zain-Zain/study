@@ -67,5 +67,8 @@ class CardOut(BaseModel):
     status: CardStatus
     origin: Literal["ai", "user"]
     support: Literal["supported", "weak"]
+    due_at: datetime | None
+    interval_days: int
+    repetitions: int
     created_at: datetime
     updated_at: datetime

@@ -1,10 +1,61 @@
+import { useState } from "react";
+import { Button } from "../components/ui/Button";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
 import { Spinner } from "../components/ui/Spinner";
 import { Link } from "react-router";
 import { formatUsd } from "../lib/money";
+import { ApiError } from "../services/api";
 import { useAiStatus } from "../services/ai";
 import { useHealth } from "../services/health";
+import { useStudySettings, useUpdateStudySettings } from "../services/study";
 import { PageHeader } from "./PageHeader";
+
+function StudySection() {
+  const settings = useStudySettings();
+  const update = useUpdateStudySettings();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const value = draft ?? (settings.data ? String(settings.data.new_cards_per_day) : "");
+  const error = update.error instanceof ApiError ? (update.error.fields?.new_cards_per_day ?? update.error.message) : null;
+
+  return (
+    <>
+      <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-ink-muted">Study</h2>
+      {settings.isError ? <ErrorNotice error={settings.error} /> : null}
+      <form
+        noValidate
+        className="flex flex-wrap items-start gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setSaved(false);
+          update.mutate({ new_cards_per_day: Number(value) }, { onSuccess: () => { setDraft(null); setSaved(true); } });
+        }}
+      >
+        <div>
+          <label htmlFor="new-cards" className="block text-sm">New cards per day</label>
+          <input
+            id="new-cards"
+            type="number"
+            min={0}
+            max={200}
+            step={1}
+            value={value}
+            disabled={!settings.data}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "new-cards-error" : undefined}
+            onChange={(e) => { setDraft(e.target.value); setSaved(false); update.reset(); }}
+            className="mt-1 w-28 rounded-sm border border-line bg-paper px-2 py-1 font-mono text-sm"
+          />
+        </div>
+        <Button type="submit" variant="primary" disabled={!settings.data || value === "" || update.isPending} className="mt-6">
+          Save
+        </Button>
+      </form>
+      <p id="new-cards-error" className="mt-1 text-sm text-danger">{error}</p>
+      <p role="status" className="mt-1 text-sm text-ink-muted">{saved ? "Saved." : ""}</p>
+    </>
+  );
+}
 
 export default function SettingsPage() {
   const health = useHealth();
@@ -55,6 +106,7 @@ export default function SettingsPage() {
           </div>
         </dl>
       ) : null}
+      <StudySection />
     </>
   );
 }

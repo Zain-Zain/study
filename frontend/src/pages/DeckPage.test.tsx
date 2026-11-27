@@ -276,4 +276,21 @@ describe("DeckPage", () => {
     await user.keyboard("jj");
     expect(screen.getByText("Question 2").closest("li")).toHaveFocus();
   });
+
+  it("shows new and due info on approved cards", async () => {
+    const user = userEvent.setup();
+    const soon = new Date();
+    soon.setDate(soon.getDate() + 10);
+    cards = [
+      mk(4, { status: "approved" }),
+      mk(5, { status: "approved", due_at: new Date(Date.now() - 3600_000).toISOString(), interval_days: 6, repetitions: 2 }),
+      mk(6, { status: "approved", due_at: soon.toISOString(), interval_days: 37, repetitions: 3 }),
+    ];
+    renderPage();
+    await user.click(await screen.findByRole("tab", { name: "Approved (3)" }));
+    expect(await screen.findByText("New")).toBeInTheDocument();
+    expect(screen.getByText("Due today · every 6d")).toBeInTheDocument();
+    const short = soon.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    expect(screen.getByText(`Due ${short} · every 1.2mo`)).toBeInTheDocument();
+  });
 });

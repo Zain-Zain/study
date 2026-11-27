@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsPage from "./SettingsPage";
@@ -12,7 +13,7 @@ describe("SettingsPage", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (url: string) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
         if (url === "/api/health")
           return json(200, { status: "ok", database: "ok", ai: { configured: true, model: "claude-haiku-5-5" } });
         if (url === "/api/ai/status")
@@ -23,6 +24,13 @@ describe("SettingsPage", () => {
             spent_usd: "0.018000",
             remaining_usd: "4.982",
           });
+        if (url === "/api/settings/study" && init?.method === "PATCH") {
+          const n = JSON.parse(init.body as string).new_cards_per_day;
+          return n > 200
+            ? json(422, { error: { code: "validation_error", message: "Invalid", fields: { new_cards_per_day: "Must be 200 or less." } } })
+            : json(200, { new_cards_per_day: n });
+        }
+        if (url === "/api/settings/study") return json(200, { new_cards_per_day: 20 });
         throw new Error(`unexpected ${url}`);
       }),
     );
@@ -43,5 +51,27 @@ describe("SettingsPage", () => {
     expect(screen.getByText("claude-haiku-5-5")).toBeInTheDocument();
     expect(await screen.findByText("$0.018 of $5.00 used")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View usage" })).toHaveAttribute("href", "/usage");
+  });
+
+  it("saves new cards per day and shows a validation error", async () => {
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const input = await screen.findByLabelText("New cards per day");
+    await screen.findByDisplayValue("20");
+    await user.clear(input);
+    await user.type(input, "300");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Must be 200 or less.")).toBeInTheDocument();
+    await user.clear(input);
+    await user.type(input, "15");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect(input).toHaveValue(15);
   });
 });

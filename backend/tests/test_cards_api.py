@@ -267,3 +267,12 @@ def test_other_users_cards_and_decks_are_404(client, factory):
     assert r.status_code == 404
     with factory() as db:
         assert db.get(Card, card_id).status == "draft"
+
+
+def test_card_list_has_schedule_fields(client):
+    did = setup_deck(client)
+    add_card(client, did)
+    [card] = client.get(f"/api/decks/{did}/cards").json()
+    assert card["due_at"] is None
+    assert card["interval_days"] == 0
+    assert card["repetitions"] == 0
