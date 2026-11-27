@@ -16,7 +16,8 @@ function StudySection() {
   const [draft, setDraft] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const value = draft ?? (settings.data ? String(settings.data.new_cards_per_day) : "");
-  const error = update.error instanceof ApiError ? (update.error.fields?.new_cards_per_day ?? update.error.message) : null;
+  const fieldError = update.error instanceof ApiError ? update.error.fields?.new_cards_per_day : undefined;
+  const error = fieldError ?? null;
 
   return (
     <>
@@ -51,7 +52,16 @@ function StudySection() {
           Save
         </Button>
       </form>
-      <p id="new-cards-error" className="mt-1 text-sm text-danger">{error}</p>
+      {error ? (
+        <p id="new-cards-error" role="alert" className="mt-1 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      {update.error && !fieldError ? (
+        <div className="mt-2">
+          <ErrorNotice error={update.error} />
+        </div>
+      ) : null}
       <p role="status" className="mt-1 text-sm text-ink-muted">{saved ? "Saved." : ""}</p>
     </>
   );

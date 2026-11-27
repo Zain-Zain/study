@@ -67,11 +67,35 @@ describe("SettingsPage", () => {
     await user.clear(input);
     await user.type(input, "300");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Must be 200 or less.")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Must be 200 or less.");
+    expect(input).toHaveAttribute("aria-invalid", "true");
     await user.clear(input);
     await user.type(input, "15");
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect(input).toHaveValue(15);
+  });
+
+  it("shows an error notice when the save fails without a field error", async () => {
+    const user = userEvent.setup();
+    const base = fetch as unknown as (u: string, i?: RequestInit) => Promise<Response>;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PATCH") throw new TypeError("Failed to fetch");
+        return base(url, init);
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await screen.findByDisplayValue("20");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("Saved.")).not.toBeInTheDocument();
   });
 });

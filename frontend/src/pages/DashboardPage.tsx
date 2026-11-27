@@ -17,7 +17,7 @@ const dayLabel = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
 
 function Activity({ activity }: { activity: Dashboard["activity"] }) {
-  const max = Math.max(...activity.map((a) => a.reviews));
+  const max = Math.max(0, ...activity.map((a) => a.reviews));
   return (
     <section className="mb-6">
       <h2 className={h2}>Last 14 days</h2>
@@ -25,6 +25,7 @@ function Activity({ activity }: { activity: Dashboard["activity"] }) {
         {activity.map((a) => (
           <div
             key={a.date}
+            title={`${dayLabel(a.date, { weekday: "short", day: "numeric", month: "short" })}: ${plural(a.reviews, "review", "reviews")}`}
             className={`flex-1 rounded-xs ${a.reviews > 0 ? "bg-accent" : "bg-line"}`}
             style={{ height: max > 0 ? `${Math.max(4, (a.reviews / max) * 100)}%` : "4%" }}
           />
