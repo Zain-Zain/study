@@ -164,4 +164,4 @@ api docs at http://127.0.0.1:8000/docs when the backend is up
 - [x] spaced repetition (sm-2) + study sessions
 - [x] assistant that answers questions from the slides
 - [ ] anki export, cleanup
-- [ ] deploy it somewhere w/ logins + postgres
+- [x] deploy it somewhere w/ logins + postgres (study.zainsajid.dev)
