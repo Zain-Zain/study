@@ -2,6 +2,7 @@ import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { Outlet } from "react-router";
 import { Sidebar } from "./Sidebar";
+import { WelcomeNotice } from "./WelcomeNotice";
 
 function Wordmark() {
   return <span className="font-serif text-lg font-semibold tracking-tight">study</span>;
@@ -40,6 +41,7 @@ export function AppShell() {
           <Outlet />
         </div>
       </main>
+      <WelcomeNotice />
     </div>
   );
 }

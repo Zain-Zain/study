@@ -51,7 +51,10 @@ beforeEach(() => {
     }),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
 
 async function logIn(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Email"), "a@b.co");
@@ -84,6 +87,30 @@ describe("auth", () => {
     await user.click(screen.getByRole("button", { name: "Sign up" }));
     expect(await screen.findByRole("heading", { name: "Dashboard - very WIP" })).toBeInTheDocument();
     expect(signupBody).toEqual({ email: "a@b.co", password: "zain" });
+  });
+
+  it("asks yes or no after logging in, and yes lets you in", async () => {
+    const user = userEvent.setup();
+    renderApp("/library");
+    await logIn(user);
+    const dialog = await screen.findByRole("dialog", { name: "Heads up" });
+    expect(dialog).toHaveTextContent("dont burn through my credits");
+    expect(screen.getByRole("button", { name: "Yes" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Yes" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Library" })).toBeInTheDocument();
+    expect(sessionStorage.getItem("study:welcome")).toBeNull();
+  });
+
+  it("no logs you out", async () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", { ...window.location, replace });
+    const user = userEvent.setup();
+    renderApp("/library");
+    await logIn(user);
+    await user.click(await screen.findByRole("button", { name: "No" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("about:blank"));
+    expect(loggedIn).toBe(false);
   });
 
   it("signs out", async () => {

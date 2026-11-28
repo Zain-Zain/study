@@ -28,12 +28,16 @@ export function useMe() {
   });
 }
 
+/** Set on login/signup so the heads-up popup shows until answered. */
+export const WELCOME_KEY = "study:welcome";
+
 export function useAuthSubmit(mode: "login" | "signup") {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: { email: string; password: string }) =>
       apiFetch<Omit<Me, "auth_mode">>(`/auth/${mode}`, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (user) => {
+      sessionStorage.setItem(WELCOME_KEY, "1");
       qc.setQueryData<Me>(ME_KEY, { ...user, auth_mode: "password" });
     },
   });
