@@ -8,6 +8,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import boto3
+from botocore.config import Config
 
 from app.core.config import Settings
 
@@ -34,6 +35,11 @@ def _s3(settings: Settings):
                 else None
             ),
             region_name="auto",
+            # boto3 >= 1.36 adds CRC32 checksums to every upload by default; R2 may reject them
+            config=Config(
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
         )
     return _client
 

@@ -15,5 +15,6 @@
     "bindings": [{ "name": "APP", "class_name": "AppContainer" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AppContainer"] }],
+  "observability": { "enabled": true },
   "routes": [{ "pattern": "study.zainsajid.dev", "custom_domain": true }]
 }
