@@ -128,7 +128,7 @@ export default function DeckPage() {
   return (
     <>
       <Breadcrumb items={items} />
-      <div className="mb-6 border-b border-line pb-3">
+      <div className="mb-6">
         <DeckTitle deck={deck.data} />
       </div>
 

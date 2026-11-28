@@ -159,7 +159,7 @@ export default function LecturePage() {
           {notice}
         </p>
       ) : null}
-      <div className="mb-6 border-b border-line pb-3">
+      <div className="mb-6">
         <LectureTitle lecture={data} />
         <div ref={statusRegion} tabIndex={-1} aria-live="polite" className="mt-2 outline-none focus-visible:ring-2 focus-visible:ring-accent">
           <LectureStatus lecture={data} />

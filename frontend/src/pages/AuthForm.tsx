@@ -22,7 +22,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center px-4 py-10">
       <p className="font-serif text-lg font-semibold tracking-tight">study</p>
-      <h1 className="mt-4 mb-6 border-b border-line pb-3 font-serif text-2xl font-semibold tracking-tight">
+      <h1 className="mt-4 mb-6 font-serif text-2xl font-semibold tracking-tight">
         {signup ? "Create an account" : "Log in"}
       </h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-4">

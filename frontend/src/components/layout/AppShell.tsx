@@ -30,7 +30,7 @@ export function AppShell() {
           <Sidebar onNavigate={() => setOpen(false)} />
         </div>
       ) : null}
-      <aside className="hidden border-r border-line bg-paper-2 px-3 py-5 md:block">
+      <aside className="hidden border-r border-line bg-paper-2 px-3 py-5 md:sticky md:top-0 md:flex md:h-screen md:flex-col md:overflow-y-auto">
         <div className="mb-6 px-2.5">
           <Wordmark />
         </div>

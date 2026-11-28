@@ -40,7 +40,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </ul>
     </nav>
     {me?.auth_mode === "password" ? (
-      <div className="mt-6 border-t border-line px-2.5 pt-3">
+      <div className="mt-6 px-2.5 md:mt-auto">
         <p className="truncate text-xs text-ink-muted">{me.email}</p>
         <Button variant="ghost" className="mt-1 -ml-3" onClick={() => signOut.mutate()}>
           Sign out
