@@ -54,6 +54,7 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("link", { name: "github" })).toHaveAttribute("href", "https://github.com/Zain-Zain");
     expect(screen.queryByText("85%")).not.toBeInTheDocument(); // retention isn't shown any more
     expect(screen.getByText("1 day")).toBeInTheDocument();
+    expect(screen.getByText("Go over")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Cells" })).toHaveAttribute("href", "/library/decks/3");
     expect(screen.getByRole("link", { name: "2 to review" })).toHaveAttribute("href", "/library/decks/3");
     expect(screen.getByRole("link", { name: "Study Cells" })).toHaveAttribute("href", "/study?deck=3");
@@ -70,16 +71,16 @@ describe("DashboardPage", () => {
 
   it("handles nothing due, no retention, no activity, no quizzes", async () => {
     renderWith({ ...base, due_count: 0, new_count: 0, retention_30d: null, recent_quizzes: [], activity: activity.map((a) => ({ ...a, reviews: 0, quiz_answers: 0 })) });
-    expect(await screen.findByText("No quizzes yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No quizzes yet")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Start studying" })).not.toBeInTheDocument();
     expect(screen.getByRole("img", { name: /0 days with activity/ }).querySelector('[data-level]:not([data-level="0"])')).toBeNull();
-    expect(screen.getByText("No quizzes yet.")).toBeInTheDocument();
+    expect(screen.getByText("No quizzes yet")).toBeInTheDocument();
   });
 
   it("shows only the empty state with no decks", async () => {
     renderWith({ ...base, decks: [] });
     expect(await screen.findByRole("link", { name: "Go to Library" })).toHaveAttribute("href", "/library");
-    expect(screen.queryByText("Due today")).not.toBeInTheDocument();
+    expect(screen.queryByText("Go over")).not.toBeInTheDocument();
   });
 
   it("scales intensity to the busiest day", () => {

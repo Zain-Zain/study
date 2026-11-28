@@ -10,7 +10,8 @@ const parse = (date: string) => new Date(`${date}T00:00:00Z`);
 const fmt = (date: string, options: Intl.DateTimeFormatOptions) =>
   parse(date).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
 
-const LEVELS = ["bg-line", "bg-accent/25", "bg-accent/45", "bg-accent/70", "bg-accent"];
+// empty days are a quiet step off the paper; busier days fill in towards full ink
+const LEVELS = ["bg-cell", "bg-highlight/30", "bg-highlight/55", "bg-highlight/80", "bg-highlight"];
 const WEEKDAYS = ["Mon", "", "Wed", "", "Fri", "", ""];
 
 function describe(d: Day) {
@@ -53,9 +54,10 @@ export function ActivityGrid({ activity }: { activity: Dashboard["activity"] }) 
       <div ref={scroller} className="overflow-x-auto pb-1">
         <div className="grid min-w-[38rem] grid-cols-[1.75rem_1fr] gap-x-2">
           <div />
-          <div aria-hidden className="relative mb-1.5 h-4 text-xs text-ink-faint">
+          {/* same columns as the cells below, so each label starts exactly over its week */}
+          <div aria-hidden className="mb-1.5 grid gap-x-[3px] text-xs text-ink-faint" style={cols}>
             {months.map((m) => (
-              <span key={m.col} className="absolute top-0" style={{ left: `${(m.col / weeks) * 100}%` }}>
+              <span key={m.col} className="row-start-1 whitespace-nowrap" style={{ gridColumnStart: m.col + 1 }}>
                 {m.label}
               </span>
             ))}

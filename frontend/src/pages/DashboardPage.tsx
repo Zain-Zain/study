@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router";
 import { ActivityGrid } from "../components/dashboard/ActivityGrid";
 import { LectureStatus } from "../components/lectures/LectureStatus";
@@ -16,9 +16,9 @@ import { PageHeader } from "./PageHeader";
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 const list = <T,>(v: T[] | undefined) => (Array.isArray(v) ? v : []);
 
-function Section({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
+function Section({ title, aside, children, i }: { title: ReactNode; aside?: ReactNode; children: ReactNode; i: number }) {
   return (
-    <section>
+    <section className="rise" style={{ "--i": i } as CSSProperties}>
       <div className="mb-3 flex items-baseline justify-between gap-4">
         <h2 className="section-title">{title}</h2>
         {aside}
@@ -28,24 +28,41 @@ function Section({ title, aside, children }: { title: ReactNode; aside?: ReactNo
   );
 }
 
-const quiet = "rounded-lg border border-line bg-paper-2 px-4 py-3 text-sm text-ink-muted";
 const rowLink = "underline-offset-3 decoration-line-strong hover:underline";
+/** Hairline-divided list, no box around it. */
+const rules = "divide-y divide-line border-y border-line";
+/** Solid ink button for starting a study session. */
+const studyButton =
+  "inline-flex min-h-8 items-center justify-center rounded-sm border border-highlight bg-highlight px-3 text-sm font-medium text-on-highlight transition-colors duration-150 hover:opacity-90";
 
 function Stats({ d }: { d: Dashboard }) {
-  const stats: [string, string][] = [
-    ["Due today", String(d.due_count)],
-    ["New", String(d.new_count)],
-    ["Reviewed today", String(d.reviewed_today)],
-    ["Streak", plural(d.streak_days, "day", "days")],
+  const secondary: [string, string, boolean][] = [
+    ["New", String(d.new_count), false],
+    ["Reviewed today", String(d.reviewed_today), false],
+    ["Streak", plural(d.streak_days, "day", "days"), d.streak_days > 0],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
-      {stats.map(([label, value]) => (
-        <div key={label} className="bg-surface px-4 py-3">
-          <dt className="text-xs text-ink-muted">{label}</dt>
-          <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums">{value}</dd>
-        </div>
-      ))}
+    <dl className="rise flex flex-wrap items-end gap-x-10 gap-y-6 border-y border-line py-6" style={{ "--i": 0 } as CSSProperties}>
+      <div className="min-w-36">
+        <dt className="text-sm text-ink-muted">Go over</dt>
+        <dd
+          className={`mt-1 font-display text-[3.5rem] leading-none font-medium tracking-[-0.04em] tabular-nums ${
+            d.due_count > 0 ? "text-highlight-ink" : "text-ink"
+          }`}
+        >
+          {d.due_count}
+        </dd>
+      </div>
+      <div className="grid flex-1 grid-cols-3 gap-x-6 sm:border-l sm:border-line sm:pl-10">
+        {secondary.map(([label, value, lit]) => (
+          <div key={label} className="min-w-0">
+            <dt className="truncate text-xs text-ink-muted">{label}</dt>
+            <dd className={`mt-1 font-display text-2xl font-medium tracking-tight tabular-nums ${lit ? "text-highlight-ink" : ""}`}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </div>
     </dl>
   );
 }
@@ -53,6 +70,7 @@ function Stats({ d }: { d: Dashboard }) {
 function Activity({ activity }: { activity: Dashboard["activity"] }) {
   return (
     <Section
+      i={1}
       title={
         <>
           Activity{" "}
@@ -66,48 +84,95 @@ function Activity({ activity }: { activity: Dashboard["activity"] }) {
         </>
       }
     >
-      <div className="panel px-4 pt-4 pb-3">
-        <ActivityGrid activity={activity} />
-      </div>
+      <ActivityGrid activity={activity} />
     </Section>
+  );
+}
+
+/** Approved cards split into due, new and the rest, with the numbers spelled out next to it. */
+function DeckProgress({ deck }: { deck: Dashboard["decks"][number] }) {
+  const total = Math.max(deck.approved_count, deck.due_count + deck.new_count);
+  const pct = (n: number) => `${total > 0 ? (n / total) * 100 : 0}%`;
+  return (
+    <div className="flex w-full items-center gap-3 sm:w-auto">
+      <div aria-hidden className="flex h-1.5 w-full overflow-hidden rounded-full bg-cell sm:w-28">
+        <span className="h-full bg-highlight" style={{ width: pct(deck.due_count) }} />
+        <span className="h-full bg-ink-faint" style={{ width: pct(deck.new_count) }} />
+      </div>
+      <p className="shrink-0 text-xs text-ink-muted tabular-nums">
+        <span className={deck.due_count > 0 ? "font-medium text-highlight-ink" : ""}>{deck.due_count} due</span>
+        <span className="mx-1.5 text-ink-faint">/</span>
+        {deck.new_count} new
+        <span className="sr-only">, {plural(total, "card", "cards")} approved</span>
+      </p>
+    </div>
   );
 }
 
 function Decks({ decks }: { decks: Dashboard["decks"] }) {
   return (
-    <Section title="Decks" aside={<Link to="/library" className="text-xs text-ink-muted transition-colors hover:text-ink">Library</Link>}>
-      <ul className="divide-y divide-line panel">
-        {decks.map((deck) => (
-          <li key={deck.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
-            <div className="min-w-0 flex-1">
-              <Link to={`/library/decks/${deck.id}`} className={`font-medium break-words ${rowLink}`}>
-                {deck.name}
-              </Link>
-              <p className="mt-0.5 text-xs text-ink-muted">
-                {deck.subject_name}
-                {deck.draft_count > 0 ? (
-                  <>
-                    {", "}
-                    {/* The deck page opens on its Drafts tab by default. */}
-                    <Link to={`/library/decks/${deck.id}`} className="link">
+    <Section i={2} title="Decks" aside={<Link to="/library" className="text-xs text-ink-muted transition-colors hover:text-ink">Library</Link>}>
+      <ul className={rules}>
+        {decks.map((deck) => {
+          const waiting = deck.due_count + deck.new_count > 0;
+          return (
+            <li
+              key={deck.id}
+              className="-mx-3 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-sm px-3 py-3.5 transition-colors duration-150 hover:bg-hover/60"
+            >
+              <div className="min-w-0 flex-1">
+                <Link to={`/library/decks/${deck.id}`} className={`text-[0.95rem] font-medium break-words ${rowLink}`}>
+                  {deck.name}
+                </Link>
+                <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-muted">
+                  <span>{deck.subject_name}</span>
+                  {deck.draft_count > 0 ? (
+                    // The deck page opens on its Drafts tab by default.
+                    <Link to={`/library/decks/${deck.id}`} className="link text-ink-muted">
                       {deck.draft_count} to review
                     </Link>
-                  </>
-                ) : null}
-              </p>
-            </div>
-            <p className="text-xs text-ink-muted tabular-nums">
-              <span className={deck.due_count > 0 ? "font-medium text-ink" : ""}>{deck.due_count} due</span>
-              {", "}
-              {deck.new_count} new
-            </p>
-            <Link to={`/study?deck=${deck.id}`} aria-label={`Study ${deck.name}`} className={`${buttonClass()} !min-h-7 !px-2.5 !text-xs`}>
-              Study
-            </Link>
-          </li>
-        ))}
+                  ) : null}
+                </p>
+              </div>
+              <DeckProgress deck={deck} />
+              <Link
+                to={`/study?deck=${deck.id}`}
+                aria-label={`Study ${deck.name}`}
+                className={`inline-flex min-h-7 items-center rounded-sm border px-3 text-xs font-medium transition-colors duration-150 ${
+                  waiting
+                    ? "border-highlight bg-highlight text-on-highlight hover:opacity-90"
+                    : "border-line text-ink-muted hover:border-line-strong hover:text-ink"
+                }`}
+              >
+                Study
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </Section>
+  );
+}
+
+/** Title on the first line, then quiet metadata: where it lives and when. */
+function Meta({ items }: { items: (string | null | undefined)[] }) {
+  return (
+    <p className="mt-0.5 flex min-w-0 gap-x-3 text-xs text-ink-muted">
+      {items.filter(Boolean).map((t, i) => (
+        <span key={i} className={i === 0 ? "truncate" : "shrink-0 text-ink-faint tabular-nums"}>
+          {t}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Empty({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="border-y border-line py-4">
+      <p className="text-sm font-medium">{title}</p>
+      <p className="mt-1 text-sm text-ink-muted">{children}</p>
+    </div>
   );
 }
 
@@ -117,20 +182,24 @@ function RecentLectures() {
     .sort((a, b) => b.created_at.localeCompare(a.created_at))
     .slice(0, 5);
   return (
-    <Section title="Recent lectures">
+    <Section i={1} title="Recent lectures">
       {lectures.length === 0 ? (
-        <p className={quiet}>Lectures you upload show up here.</p>
+        <Empty title="No lectures yet">
+          Upload a PDF in the{" "}
+          <Link to="/library" className="link">
+            Library
+          </Link>{" "}
+          and it shows up here.
+        </Empty>
       ) : (
-        <ul className="divide-y divide-line panel">
+        <ul className={rules}>
           {lectures.map((l) => (
-            <li key={l.id} className="px-4 py-2.5 text-sm">
+            <li key={l.id} className="py-2.5 text-sm">
               <Link to={`/library/lectures/${l.id}`} className={`block truncate font-medium ${rowLink}`} title={l.title}>
                 {l.title}
               </Link>
-              <div className="mt-1 flex items-center justify-between gap-3 text-xs text-ink-muted">
-                <span className="truncate">
-                  {l.subjectName}, {shortDate(l.created_at)}
-                </span>
+              <div className="flex items-center justify-between gap-3">
+                <Meta items={[l.subjectName, shortDate(l.created_at)]} />
                 {l.status === "ready" ? null : <LectureStatus lecture={l} />}
               </div>
             </li>
@@ -143,18 +212,24 @@ function RecentLectures() {
 
 function RecentQuizzes({ quizzes }: { quizzes: Dashboard["recent_quizzes"] }) {
   return (
-    <Section title="Recent quizzes">
+    <Section i={2} title="Recent quizzes">
       {quizzes.length === 0 ? (
-        <p className={quiet}>No quizzes yet.</p>
+        <Empty title="No quizzes yet">
+          Open a lecture in the{" "}
+          <Link to="/library" className="link">
+            Library
+          </Link>{" "}
+          and choose Quiz under Make study material. Your scores land here.
+        </Empty>
       ) : (
-        <ul className="divide-y divide-line panel">
+        <ul className={rules}>
           {quizzes.map((q) => (
-            <li key={q.id} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
+            <li key={q.id} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
               <div className="min-w-0">
                 <Link to={`/quiz/${q.id}`} className={`block truncate font-medium ${rowLink}`}>
                   {q.title}
                 </Link>
-                {q.lecture_title ? <p className="mt-0.5 truncate text-xs text-ink-muted">{q.lecture_title}</p> : null}
+                {q.lecture_title ? <Meta items={[q.lecture_title]} /> : null}
               </div>
               <span className="shrink-0 text-xs text-ink-muted tabular-nums">
                 {q.last_score ? `${q.last_score.correct} / ${q.last_score.total}` : "Not taken yet"}
@@ -171,10 +246,10 @@ function RecentChats() {
   const chats = list(useConversations().data).slice(0, 3);
   if (chats.length === 0) return null;
   return (
-    <Section title="Recent questions">
-      <ul className="divide-y divide-line panel">
+    <Section i={3} title="Recent questions">
+      <ul className={rules}>
         {chats.map((c) => (
-          <li key={c.id} className="px-4 py-2.5 text-sm">
+          <li key={c.id} className="py-2.5 text-sm">
             <Link to={`/assistant/${c.id}`} className={`block truncate ${rowLink}`} title={c.title}>
               {c.title}
             </Link>
@@ -197,10 +272,10 @@ function GettingStarted({ d }: { d: Dashboard }) {
   ];
   const next = steps.findIndex((s) => !s.done);
   return (
-    <Section title="Getting started" aside={<span className="text-xs text-ink-muted tabular-nums">{steps.filter((s) => s.done).length} of {steps.length} done</span>}>
-      <ol className="divide-y divide-line panel">
+    <Section i={0} title="Getting started" aside={<span className="text-xs text-ink-muted tabular-nums">{steps.filter((s) => s.done).length} of {steps.length} done</span>}>
+      <ol className={rules}>
         {steps.map((s, i) => (
-          <li key={s.label} className="flex items-start gap-3 px-4 py-3.5">
+          <li key={s.label} className="flex items-start gap-3 py-3.5">
             <span
               aria-hidden
               className={`mt-px flex size-5 shrink-0 items-center justify-center rounded-full border text-[0.7rem] tabular-nums ${
@@ -242,7 +317,7 @@ export default function DashboardPage() {
               Upload a lecture
             </Link>
             {total > 0 ? (
-              <Link to="/study" className={buttonClass("primary")}>
+              <Link to="/study" className={studyButton}>
                 Start studying
               </Link>
             ) : null}

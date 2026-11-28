@@ -1,29 +1,33 @@
 @import "tailwindcss";
 
 /*
-  design tokens. dark is the default look, light is the same scale flipped.
-  depth comes from layering, not shadows: sidebar sits lowest, the canvas above it,
-  panels above that. one neutral accent, colour is only used to say something
-  (danger, and the small status dots).
+  black and a very dark navy, nothing else. light mode is the same thing
+  flipped: white paper with navy ink. the "highlight" tokens are just the
+  strongest ink, so study actions and the activity grid stay monochrome.
 */
 @theme {
-  --color-sidebar: #F7F7F8;
+  --color-sidebar: #F3F5F9;
   --color-paper: #FFFFFF;
-  --color-paper-2: #F5F5F6;
+  --color-paper-2: #F5F7FB;
   --color-surface: #FFFFFF;
-  --color-hover: #EFEFF1;
-  --color-line: #E7E7EA;
-  --color-line-strong: #D5D5DA;
-  --color-ink: #17171A;
-  --color-ink-muted: #6A6A73;
-  --color-ink-faint: #A0A0A8;
-  --color-accent: #17171A;
-  --color-accent-hover: #34343A;
-  --color-danger: #C2362B;
-  --color-ok: #2F8A57;
-  --color-warn: #B7791F;
+  --color-hover: #EEF1F7;
+  --color-line: #E3E7EF;
+  --color-line-strong: #CDD3DF;
+  --color-ink: #0A1226;
+  --color-ink-muted: #4F5A70;
+  --color-ink-faint: #5F6A80;
+  --color-accent: #0A1226;
+  --color-accent-hover: #1C2A48;
+  --color-highlight: #0A1226;
+  --color-highlight-ink: #0A1226;
+  --color-on-highlight: #FFFFFF;
+  --color-cell: #EDF0F6;
+  --color-danger: #B3402A;
+  --color-ok: #3F7A35;
+  --color-warn: #8A6410;
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Google Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Google Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   /* controls 6px, containers 8px, dialogs 12px */
@@ -34,27 +38,44 @@
   --radius-xl: 12px;
 
   --tracking-tight: -0.02em;
-  --shadow-xs: 0 1px 1px rgb(0 0 0 / 0.04);
+  --shadow-xs: 0 1px 1px rgb(10 18 38 / 0.05);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .dark {
   color-scheme: dark;
-  --color-sidebar: #0B0C0E;
-  --color-paper: #111214;
-  --color-paper-2: #17181B;
-  --color-surface: #18191C;
-  --color-hover: #1F2023;
-  --color-line: #25272B;
-  --color-line-strong: #34363B;
-  --color-ink: #ECECEE;
-  --color-ink-muted: #8D8F96;
-  --color-ink-faint: #5C5E65;
-  --color-accent: #ECECEE;
+  --color-sidebar: #000000;
+  --color-paper: #03050A;
+  --color-paper-2: #070B15;
+  --color-surface: #0A101D;
+  --color-hover: #101828;
+  --color-line: #161F32;
+  --color-line-strong: #24314B;
+  --color-ink: #E8ECF4;
+  --color-ink-muted: #9AA3B5;
+  --color-ink-faint: #808A9E;
+  --color-accent: #E8ECF4;
   --color-accent-hover: #FFFFFF;
-  --color-danger: #EF7A70;
-  --color-ok: #5BBF85;
-  --color-warn: #D9A54A;
-  --shadow-xs: 0 1px 0 rgb(255 255 255 / 0.03) inset;
+  --color-highlight: #E8ECF4;
+  --color-highlight-ink: #E8ECF4;
+  --color-on-highlight: #03050A;
+  --color-cell: #0E1628;
+  --color-danger: #F09A8A;
+  --color-ok: #9CC79A;
+  --color-warn: #D9BC7A;
+  --shadow-xs: 0 1px 0 rgb(220 230 255 / 0.03) inset;
+}
+
+/* sections of a page fade and rise in once, one after another */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@utility rise {
+  animation: rise 420ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
 }
 
 @layer base {
@@ -75,10 +96,11 @@
   h1,
   h2,
   h3 {
+    font-family: var(--font-display);
     letter-spacing: var(--tracking-tight);
   }
   ::selection {
-    background: color-mix(in srgb, var(--color-ink) 22%, transparent);
+    background: color-mix(in srgb, var(--color-highlight) 25%, transparent);
   }
   :focus-visible {
     outline: 2px solid var(--color-ink-muted);
@@ -89,6 +111,7 @@
     ::before,
     ::after {
       transition-duration: 0s !important;
+      animation: none !important;
     }
   }
 }
