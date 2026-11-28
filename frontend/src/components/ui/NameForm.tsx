@@ -44,7 +44,7 @@ export function NameForm({ label, submitLabel, initial = "", maxLength, pending,
             setValue(e.target.value);
             onEdit();
           }}
-          className="min-w-0 flex-1 rounded-sm border border-line bg-paper px-2.5 py-1.5 text-sm aria-invalid:border-danger"
+          className="field min-w-0 flex-1"
         />
         <Button type="submit" variant="primary" disabled={pending || !value.trim()}>
           {submitLabel}

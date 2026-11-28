@@ -8,6 +8,7 @@ from app.schemas.generation import LastScore
 class ActivityDay(BaseModel):
     date: str
     reviews: int
+    quiz_answers: int
 
 
 class DashboardDeck(BaseModel):

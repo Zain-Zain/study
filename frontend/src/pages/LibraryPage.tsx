@@ -97,7 +97,7 @@ function SubjectRow({
     <li className="flex items-center justify-between gap-3 px-4 py-2.5">
       <Link
         to={`/library/subjects/${subject.id}`}
-        className="min-w-0 break-words font-medium hover:text-accent hover:underline"
+        className="min-w-0 break-words font-medium underline-offset-3 decoration-line-strong hover:underline"
       >
         {subject.name}
       </Link>
@@ -154,10 +154,10 @@ export default function LibraryPage() {
 
   return (
     <>
-      <PageHeader title="Library">{adding ? null : newButton}</PageHeader>
+      <PageHeader title="Library" description="Each subject holds its lectures and decks.">{adding ? null : newButton}</PageHeader>
 
       {adding ? (
-        <div className="mb-5 rounded-sm border border-line bg-paper-2 px-4 py-3">
+        <div className="mb-5 rounded-lg border border-line bg-paper-2 px-4 py-3">
           <NameForm
             label="Subject name"
             maxLength={120}
@@ -180,7 +180,7 @@ export default function LibraryPage() {
         />
       ) : null}
       {subjects.data && subjects.data.length > 0 ? (
-        <ul ref={listRef} className="divide-y divide-line rounded-sm border border-line">
+        <ul ref={listRef} className="divide-y divide-line panel">
           {subjects.data.map((subject, i, all) => (
             <SubjectRow
               key={subject.id}

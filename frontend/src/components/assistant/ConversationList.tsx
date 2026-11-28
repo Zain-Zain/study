@@ -45,7 +45,7 @@ function Row({ conversation, current, onDeleted }: { conversation: Conversation;
       <Link
         to={`/assistant/${conversation.id}`}
         aria-current={current ? "page" : undefined}
-        className={`min-w-0 break-words text-sm hover:text-accent hover:underline ${current ? "font-semibold" : ""}`}
+        className={`min-w-0 break-words text-sm underline-offset-3 decoration-line-strong hover:underline ${current ? "font-semibold" : ""}`}
       >
         {title}
       </Link>
@@ -62,7 +62,7 @@ export function ConversationList({ currentId, onDeleted }: { currentId: number |
     <nav aria-label="Conversations" className="space-y-3">
       <Link
         to="/assistant"
-        className="inline-flex min-h-8 items-center gap-1.5 rounded-sm border border-line bg-paper px-3 text-sm font-medium hover:bg-paper-2"
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-sm border border-line bg-surface px-3 text-sm font-medium shadow-xs transition-colors hover:border-line-strong hover:bg-hover"
       >
         <Plus aria-hidden className="size-4" />
         New chat
@@ -70,7 +70,7 @@ export function ConversationList({ currentId, onDeleted }: { currentId: number |
       {list.isPending ? <Spinner label="Loading chats" /> : null}
       {list.isError ? <ErrorNotice error={list.error} /> : null}
       {list.data && list.data.length > 0 ? (
-        <ul className="divide-y divide-line rounded-sm border border-line">
+        <ul className="divide-y divide-line panel">
           {list.data.map((c) => (
             <Row key={c.id} conversation={c} current={c.id === currentId} onDeleted={() => onDeleted(c.id)} />
           ))}

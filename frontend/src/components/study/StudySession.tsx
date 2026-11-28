@@ -20,7 +20,7 @@ function isTyping(target: EventTarget | null) {
 }
 
 const linkClass =
-  "inline-flex min-h-8 items-center rounded-sm border border-line bg-paper px-3 text-sm font-medium hover:bg-paper-2";
+  "inline-flex min-h-8 items-center rounded-sm border border-line bg-surface px-3 text-sm font-medium shadow-xs transition-colors hover:border-line-strong hover:bg-hover";
 
 export function StudySession({ deckId }: { deckId?: number }) {
   const queue = useStudyQueue(deckId);
@@ -191,11 +191,11 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
     return (
       <>
         {live}
-        <div ref={summary} tabIndex={-1} className="outline-none focus-visible:ring-2 focus-visible:ring-accent">
-          <p className="font-serif text-xl font-semibold">
+        <div ref={summary} tabIndex={-1} className="max-w-2xl panel px-6 py-8 outline-none sm:px-10">
+          <p className="text-xl font-semibold">
             Session done. {reviewed} {reviewed === 1 ? "card" : "cards"} reviewed.
           </p>
-          <p className="mt-1 font-mono text-sm text-ink-muted">
+          <p className="mt-1 text-sm text-ink-muted tabular-nums">
             Again {a + b + c} · Hard {d} · Good {e} · Easy {f}
           </p>
         </div>
@@ -217,8 +217,8 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
   return (
     <>
       {live}
-      <div className="flex items-center justify-between text-sm text-ink-muted">
-        <p>
+      <div className="flex max-w-2xl items-center justify-between text-sm text-ink-muted">
+        <p className="tabular-nums">
           <span>
             Card {index + 1} of {cards.length}
           </span>{" "}
@@ -226,18 +226,21 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
         </p>
         {undoButton}
       </div>
-      <div className="mt-3 max-w-prose rounded-sm border border-line px-5 py-4">
+      <div aria-hidden className="mt-3 h-0.5 max-w-2xl overflow-hidden rounded-full bg-line">
+        <div className="h-full bg-ink-muted transition-[width] duration-300" style={{ width: `${(index / cards.length) * 100}%` }} />
+      </div>
+      <div className="mt-4 flex min-h-56 max-w-2xl flex-col justify-center panel px-6 py-8 sm:px-10">
         <p
           ref={front}
           tabIndex={-1}
-          className="whitespace-pre-wrap break-words font-serif text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="whitespace-pre-wrap break-words text-xl leading-snug font-semibold tracking-tight outline-none"
         >
           {cloze ? <ClozeText text={card.front} hidden={!revealed} /> : card.front}
         </p>
         {revealed ? (
-          <div className="mt-3 border-t border-line pt-3">
+          <div className="mt-6 border-t border-line pt-5">
             {card.back ? (
-              <p className="whitespace-pre-wrap break-words font-serif text-base text-ink-muted">{card.back}</p>
+              <p className="whitespace-pre-wrap break-words text-base leading-relaxed text-ink-muted">{card.back}</p>
             ) : null}
             <div className="mt-2">
               <SlideChips lectureId={card.lecture_id} slides={card.source_slides} />
@@ -246,7 +249,7 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
         ) : null}
       </div>
       {alert}
-      <div className="mt-4 max-w-prose">
+      <div className="mt-4 max-w-2xl">
         {revealed ? (
           <RatingBar previews={card.previews} disabled={review.isPending} onRate={rate} />
         ) : (

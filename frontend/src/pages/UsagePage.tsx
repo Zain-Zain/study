@@ -35,7 +35,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 
 const th = "px-4 py-2 text-left font-medium text-ink-muted";
 const thNum = "px-4 py-2 text-right font-medium text-ink-muted";
-const tdNum = "px-4 py-2 text-right font-mono text-xs";
+const tdNum = "px-4 py-2 text-right tabular-nums";
 
 function Budget({ usage, month }: { usage: Usage; month: string }) {
   const { app_cap_usd, app_spent_usd, user_cap_usd, user_spent_usd } = usage.budget;
@@ -53,7 +53,7 @@ function Budget({ usage, month }: { usage: Usage; month: string }) {
         aria-valuemax={cap}
         aria-valuenow={Math.min(spent, cap)}
         aria-valuetext={`${text} used`}
-        className="mt-2 h-1.5 max-w-md overflow-hidden rounded-sm bg-line"
+        className="mt-2 h-1 max-w-md overflow-hidden rounded-full bg-line"
       >
         <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
       </div>
@@ -77,11 +77,11 @@ function Totals({ usage }: { usage: Usage }) {
     ["Cost", formatGbp(t.cost_usd)],
   ];
   return (
-    <dl className="mb-6 divide-y divide-line rounded-sm border border-line text-sm">
+    <dl className="mb-6 divide-y divide-line panel text-sm">
       {rows.map(([label, value]) => (
         <div key={label} className="flex justify-between gap-4 px-4 py-2.5">
           <dt className="text-ink-muted">{label}</dt>
-          <dd className="font-mono text-xs leading-5">{value}</dd>
+          <dd className="tabular-nums">{value}</dd>
         </div>
       ))}
     </dl>
@@ -91,7 +91,7 @@ function Totals({ usage }: { usage: Usage }) {
 function Tables({ usage }: { usage: Usage }) {
   return (
     <>
-      <div className="relative mb-6 overflow-x-auto rounded-sm border border-line">
+      <div className="relative mb-6 overflow-x-auto panel">
         <table className="w-full text-sm">
           <caption className="px-4 py-2 text-left text-sm font-semibold">By operation</caption>
           <thead className="border-y border-line bg-paper-2">
@@ -118,7 +118,7 @@ function Tables({ usage }: { usage: Usage }) {
           </tbody>
         </table>
       </div>
-      <div className="relative overflow-x-auto rounded-sm border border-line">
+      <div className="relative overflow-x-auto panel">
         <table className="w-full text-sm">
           <caption className="px-4 py-2 text-left text-sm font-semibold">By day</caption>
           <thead className="border-y border-line bg-paper-2">
@@ -131,7 +131,7 @@ function Tables({ usage }: { usage: Usage }) {
           <tbody className="divide-y divide-line">
             {usage.by_day.map((row) => (
               <tr key={row.date}>
-                <th scope="row" className="px-4 py-2 text-left font-mono text-xs font-normal">
+                <th scope="row" className="px-4 py-2 text-left font-normal tabular-nums">
                   {row.date}
                 </th>
                 <td className={tdNum}>{count(row.calls)}</td>
@@ -168,7 +168,7 @@ export default function UsagePage() {
           </Button>
         </div>
       </PageHeader>
-      <p className="-mt-2 mb-4 text-xs text-ink-muted">Amounts in pounds, converted at £{USD_TO_GBP} per $1.</p>
+      <p className="-mt-5 mb-6 text-sm text-ink-muted">Amounts in pounds, converted at £{USD_TO_GBP} per $1.</p>
       {usage.isPending ? <Spinner label="Loading usage" /> : null}
       {usage.isError ? <ErrorNotice error={usage.error} /> : null}
       {usage.data ? (

@@ -34,14 +34,14 @@ export default function StudyPage() {
 
   return (
     <>
-      <PageHeader title="Study" />
-      <div className="flex max-w-prose flex-wrap items-end gap-3">
+      <PageHeader title="Study" description="Due cards come first, then new ones. Rate each card from 0 to 5." />
+      <div className="panel flex max-w-xl flex-col gap-5 p-5">
         <label className="text-sm">
-          <span className="mb-1 block font-medium">Deck</span>
+          <span className="mb-1.5 block font-medium">Deck</span>
           <select
             value={picked ? deck : "all"}
             onChange={(e) => setDeck(e.target.value)}
-            className="min-h-8 rounded-sm border border-line bg-paper px-2 text-sm"
+            className="field w-full pr-8"
           >
             <option value="all">{label("All decks", data)}</option>
             {data.decks.map((d) => (
@@ -51,13 +51,15 @@ export default function StudyPage() {
             ))}
           </select>
         </label>
-        <Button variant="primary" onClick={() => setStarted({ deckId: picked?.id })}>
-          Start studying
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <p className="text-sm text-ink-muted tabular-nums">
+            {counts.due_count} due, {counts.new_count} new.
+          </p>
+          <Button variant="primary" onClick={() => setStarted({ deckId: picked?.id })}>
+            Start studying
+          </Button>
+        </div>
       </div>
-      <p className="mt-3 text-sm text-ink-muted">
-        {counts.due_count} due, {counts.new_count} new.
-      </p>
     </>
   );
 }

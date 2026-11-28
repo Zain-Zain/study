@@ -30,11 +30,11 @@ export function ClozeText({ text, hidden = false }: { text: string; hidden?: boo
 export function CardView({ card }: { card: Card }) {
   return (
     <div className="min-w-0">
-      <p className="whitespace-pre-wrap break-words font-serif text-base font-semibold">
+      <p className="whitespace-pre-wrap break-words text-base font-semibold">
         {card.type === "cloze" ? <ClozeText text={card.front} /> : card.front}
       </p>
       {card.back ? (
-        <p className="mt-1.5 whitespace-pre-wrap break-words font-serif text-base text-ink-muted">{card.back}</p>
+        <p className="mt-1.5 whitespace-pre-wrap break-words text-base text-ink-muted">{card.back}</p>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-ink-muted">
         {card.support === "weak" ? (

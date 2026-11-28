@@ -1,55 +1,230 @@
+import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { EmptyState } from "../components/ui/EmptyState";
+import { ActivityGrid } from "../components/dashboard/ActivityGrid";
+import { LectureStatus } from "../components/lectures/LectureStatus";
+import { buttonClass } from "../components/ui/buttonClass";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
 import { Spinner } from "../components/ui/Spinner";
 import { plural } from "../lib/plural";
+import { useAllLectures, useConversations } from "../services/assistant";
 import { useDashboard } from "../services/study";
+import { useSubjects } from "../services/subjects";
 import type { Dashboard } from "../types/api";
 import { PageHeader } from "./PageHeader";
 
-const th = "px-4 py-2 text-left font-medium text-ink-muted";
-const thNum = "px-4 py-2 text-right font-medium text-ink-muted";
-const tdNum = "px-4 py-2 text-right font-mono text-xs";
-const h2 = "mb-2 text-sm font-semibold uppercase tracking-wide text-ink-muted";
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+const list = <T,>(v: T[] | undefined) => (Array.isArray(v) ? v : []);
 
-// Dates are plain calendar days, so parse them as UTC and format as UTC to avoid a day shift.
-const dayLabel = (date: string, options: Intl.DateTimeFormatOptions) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });
+function Section({ title, aside, children }: { title: ReactNode; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section>
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 className="section-title">{title}</h2>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const quiet = "rounded-lg border border-line bg-paper-2 px-4 py-3 text-sm text-ink-muted";
+const rowLink = "underline-offset-3 decoration-line-strong hover:underline";
+
+function Stats({ d }: { d: Dashboard }) {
+  const stats: [string, string][] = [
+    ["Due today", String(d.due_count)],
+    ["New", String(d.new_count)],
+    ["Reviewed today", String(d.reviewed_today)],
+    ["Streak", plural(d.streak_days, "day", "days")],
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
+      {stats.map(([label, value]) => (
+        <div key={label} className="bg-surface px-4 py-3">
+          <dt className="text-xs text-ink-muted">{label}</dt>
+          <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
 function Activity({ activity }: { activity: Dashboard["activity"] }) {
-  const max = Math.max(0, ...activity.map((a) => a.reviews));
   return (
-    <section className="mb-6">
-      <h2 className={h2}>Last 14 days</h2>
-      <div aria-hidden className="flex h-16 items-end gap-1">
-        {activity.map((a) => (
-          <div
-            key={a.date}
-            title={`${dayLabel(a.date, { weekday: "short", day: "numeric", month: "short" })}: ${plural(a.reviews, "review", "reviews")}`}
-            className={`flex-1 rounded-xs ${a.reviews > 0 ? "bg-accent" : "bg-line"}`}
-            style={{ height: max > 0 ? `${Math.max(4, (a.reviews / max) * 100)}%` : "4%" }}
-          />
-        ))}
+    <Section
+      title={
+        <>
+          Activity{" "}
+          <span className="font-normal text-ink-muted">
+            - (inspired by githubs activity meter, star my stuff pls,{" "}
+            <a href="https://github.com/Zain-Zain" target="_blank" rel="noreferrer" className="link">
+              github
+            </a>
+            )
+          </span>
+        </>
+      }
+    >
+      <div className="panel px-4 pt-4 pb-3">
+        <ActivityGrid activity={activity} />
       </div>
-      {max === 0 ? <p className="mt-2 text-sm text-ink-muted">No reviews in the last 14 days.</p> : null}
-      <table className="sr-only">
-        <caption>Reviews per day, last 14 days</caption>
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Reviews</th>
-          </tr>
-        </thead>
-        <tbody>
-          {activity.map((a) => (
-            <tr key={a.date}>
-              <th scope="row">{dayLabel(a.date, { weekday: "long", day: "numeric", month: "short" })}</th>
-              <td>{a.reviews}</td>
-            </tr>
+    </Section>
+  );
+}
+
+function Decks({ decks }: { decks: Dashboard["decks"] }) {
+  return (
+    <Section title="Decks" aside={<Link to="/library" className="text-xs text-ink-muted transition-colors hover:text-ink">Library</Link>}>
+      <ul className="divide-y divide-line panel">
+        {decks.map((deck) => (
+          <li key={deck.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
+            <div className="min-w-0 flex-1">
+              <Link to={`/library/decks/${deck.id}`} className={`font-medium break-words ${rowLink}`}>
+                {deck.name}
+              </Link>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {deck.subject_name}
+                {deck.draft_count > 0 ? (
+                  <>
+                    {", "}
+                    {/* The deck page opens on its Drafts tab by default. */}
+                    <Link to={`/library/decks/${deck.id}`} className="link">
+                      {deck.draft_count} to review
+                    </Link>
+                  </>
+                ) : null}
+              </p>
+            </div>
+            <p className="text-xs text-ink-muted tabular-nums">
+              <span className={deck.due_count > 0 ? "font-medium text-ink" : ""}>{deck.due_count} due</span>
+              {", "}
+              {deck.new_count} new
+            </p>
+            <Link to={`/study?deck=${deck.id}`} aria-label={`Study ${deck.name}`} className={`${buttonClass()} !min-h-7 !px-2.5 !text-xs`}>
+              Study
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+function RecentLectures() {
+  const lectures = useAllLectures()
+    .flatMap(({ subject, lectures }) => list(lectures).map((l) => ({ ...l, subjectName: subject.name })))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .slice(0, 5);
+  return (
+    <Section title="Recent lectures">
+      {lectures.length === 0 ? (
+        <p className={quiet}>Lectures you upload show up here.</p>
+      ) : (
+        <ul className="divide-y divide-line panel">
+          {lectures.map((l) => (
+            <li key={l.id} className="px-4 py-2.5 text-sm">
+              <Link to={`/library/lectures/${l.id}`} className={`block truncate font-medium ${rowLink}`} title={l.title}>
+                {l.title}
+              </Link>
+              <div className="mt-1 flex items-center justify-between gap-3 text-xs text-ink-muted">
+                <span className="truncate">
+                  {l.subjectName}, {shortDate(l.created_at)}
+                </span>
+                {l.status === "ready" ? null : <LectureStatus lecture={l} />}
+              </div>
+            </li>
           ))}
-        </tbody>
-      </table>
-    </section>
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+function RecentQuizzes({ quizzes }: { quizzes: Dashboard["recent_quizzes"] }) {
+  return (
+    <Section title="Recent quizzes">
+      {quizzes.length === 0 ? (
+        <p className={quiet}>No quizzes yet.</p>
+      ) : (
+        <ul className="divide-y divide-line panel">
+          {quizzes.map((q) => (
+            <li key={q.id} className="flex items-baseline justify-between gap-3 px-4 py-2.5 text-sm">
+              <div className="min-w-0">
+                <Link to={`/quiz/${q.id}`} className={`block truncate font-medium ${rowLink}`}>
+                  {q.title}
+                </Link>
+                {q.lecture_title ? <p className="mt-0.5 truncate text-xs text-ink-muted">{q.lecture_title}</p> : null}
+              </div>
+              <span className="shrink-0 text-xs text-ink-muted tabular-nums">
+                {q.last_score ? `${q.last_score.correct} / ${q.last_score.total}` : "Not taken yet"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+function RecentChats() {
+  const chats = list(useConversations().data).slice(0, 3);
+  if (chats.length === 0) return null;
+  return (
+    <Section title="Recent questions">
+      <ul className="divide-y divide-line panel">
+        {chats.map((c) => (
+          <li key={c.id} className="px-4 py-2.5 text-sm">
+            <Link to={`/assistant/${c.id}`} className={`block truncate ${rowLink}`} title={c.title}>
+              {c.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+/** The real path from nothing to studying, ticked off from what actually exists. */
+function GettingStarted({ d }: { d: Dashboard }) {
+  const subjects = list(useSubjects().data);
+  const lectures = useAllLectures().flatMap((s) => list(s.lectures));
+  const steps: { label: string; detail: string; done: boolean; to: string; action: string }[] = [
+    { label: "Create a subject", detail: "Subjects group lectures and decks for one course.", done: subjects.length > 0, to: "/library", action: "Go to Library" },
+    { label: "Upload a lecture PDF", detail: "Every slide's text is pulled out so it can be searched and used.", done: lectures.length > 0, to: subjects[0] ? `/library/subjects/${subjects[0].id}` : "/library", action: "Upload" },
+    { label: "Make flashcards", detail: "Open a lecture and generate cards, then approve the ones you want.", done: d.decks.length > 0, to: lectures[0] ? `/library/lectures/${lectures[0].id}` : "/library", action: "Open lecture" },
+    { label: "Study what's due", detail: "Cards come back on a spaced schedule as you rate them.", done: d.activity.some((a) => a.reviews > 0), to: "/study", action: "Study" },
+  ];
+  const next = steps.findIndex((s) => !s.done);
+  return (
+    <Section title="Getting started" aside={<span className="text-xs text-ink-muted tabular-nums">{steps.filter((s) => s.done).length} of {steps.length} done</span>}>
+      <ol className="divide-y divide-line panel">
+        {steps.map((s, i) => (
+          <li key={s.label} className="flex items-start gap-3 px-4 py-3.5">
+            <span
+              aria-hidden
+              className={`mt-px flex size-5 shrink-0 items-center justify-center rounded-full border text-[0.7rem] tabular-nums ${
+                s.done ? "border-ink bg-ink text-paper" : i === next ? "border-ink text-ink" : "border-line-strong text-ink-faint"
+              }`}
+            >
+              {s.done ? <Check className="size-3" strokeWidth={3} /> : i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className={`text-sm font-medium ${s.done ? "text-ink-muted line-through decoration-ink-faint" : ""}`}>
+                {s.label}
+                <span className="sr-only">{s.done ? " (done)" : ""}</span>
+              </p>
+              <p className="mt-0.5 text-sm text-ink-muted">{s.detail}</p>
+            </div>
+            {i === next ? (
+              <Link to={s.to} className={`${buttonClass("primary")} !min-h-7 !px-2.5 !text-xs`}>
+                {s.action}
+              </Link>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 }
 
@@ -57,132 +232,46 @@ export default function DashboardPage() {
   const dash = useDashboard();
   const d = dash.data;
   const total = d ? d.due_count + d.new_count : 0;
-  const stats: [string, string][] = d
-    ? [
-        ["Due today", String(d.due_count)],
-        ["New", String(d.new_count)],
-        ["Reviewed today", String(d.reviewed_today)],
-        ["Streak", plural(d.streak_days, "day", "days")],
-        ["Retention (30 days)", d.retention_30d === null ? "—" : `${Math.round(d.retention_30d * 100)}%`],
-      ]
-    : [];
 
   return (
     <>
-      <PageHeader title="Dashboard - very WIP" />
+      <PageHeader title="Dashboard - very WIP">
+        {d && d.decks.length > 0 ? (
+          <div className="flex gap-2">
+            <Link to="/library" className={buttonClass()}>
+              Upload a lecture
+            </Link>
+            {total > 0 ? (
+              <Link to="/study" className={buttonClass("primary")}>
+                Start studying
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
+      </PageHeader>
+
       {dash.isPending ? <Spinner label="Loading dashboard" /> : null}
       {dash.isError ? <ErrorNotice error={dash.error} /> : null}
-      {d && d.decks.length === 0 ? (
-        <EmptyState
-          title="Nothing here yet. Upload a lecture in the Library to get started."
-          action={
-            <Link to="/library" className="text-sm text-accent underline">
-              Go to Library
-            </Link>
-          }
-        />
-      ) : null}
-      {d && d.decks.length > 0 ? (
-        <>
-          <dl className="mb-4 grid grid-cols-2 divide-line rounded-sm border border-line text-sm sm:grid-cols-5 sm:divide-x">
-            {stats.map(([label, value]) => (
-              <div key={label} className="px-4 py-2.5">
-                <dt className="text-ink-muted">{label}</dt>
-                <dd className="font-mono text-base">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <div className="mb-6">
-            {total > 0 ? (
-              <Link
-                to="/study"
-                className="inline-flex min-h-8 items-center rounded-sm border border-accent bg-accent px-3 text-sm font-medium text-paper hover:bg-accent-hover"
-              >
-                Study now ({total})
-              </Link>
+
+      {d ? (
+        <div className="grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="flex min-w-0 flex-col gap-10">
+            {d.decks.length === 0 ? (
+              <GettingStarted d={d} />
             ) : (
-              <p className="text-sm text-ink-muted">Nothing due</p>
+              <>
+                <Stats d={d} />
+                <Activity activity={d.activity} />
+                <Decks decks={d.decks} />
+              </>
             )}
           </div>
-
-          <Activity activity={d.activity} />
-
-          <section className="mb-6">
-            <h2 className={h2}>Decks</h2>
-            <div className="relative overflow-x-auto rounded-sm border border-line">
-              <table className="w-full text-sm">
-                <thead className="border-b border-line">
-                  <tr>
-                    <th scope="col" className={th}>Deck</th>
-                    <th scope="col" className={th}>Subject</th>
-                    <th scope="col" className={thNum}>Due</th>
-                    <th scope="col" className={thNum}>New</th>
-                    <th scope="col" className={th}>Drafts</th>
-                    <th scope="col" className={th}>
-                      <span className="sr-only">Study</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {d.decks.map((deck) => (
-                    <tr key={deck.id}>
-                      <td className="px-4 py-2">
-                        <Link to={`/library/decks/${deck.id}`} className="text-accent underline">
-                          {deck.name}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-2 text-ink-muted">{deck.subject_name}</td>
-                      <td className={tdNum}>{deck.due_count}</td>
-                      <td className={tdNum}>{deck.new_count}</td>
-                      <td className="px-4 py-2">
-                        {deck.draft_count > 0 ? (
-                          // The deck page opens on its Drafts tab by default.
-                          <Link to={`/library/decks/${deck.id}`} className="text-accent underline">
-                            {deck.draft_count} to review
-                          </Link>
-                        ) : (
-                          <span className="text-ink-muted">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-2 text-right">
-                        <Link
-                          to={`/study?deck=${deck.id}`}
-                          aria-label={`Study ${deck.name}`}
-                          className="text-accent underline"
-                        >
-                          Study
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          <section>
-            <h2 className={h2}>Recent quizzes</h2>
-            {d.recent_quizzes.length === 0 ? (
-              <p className="text-sm text-ink-muted">No quizzes yet.</p>
-            ) : (
-              <ul className="divide-y divide-line rounded-sm border border-line text-sm">
-                {d.recent_quizzes.map((q) => (
-                  <li key={q.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4 py-2.5">
-                    <span>
-                      <Link to={`/quiz/${q.id}`} className="text-accent underline">
-                        {q.title}
-                      </Link>
-                      {q.lecture_title ? <span className="text-ink-muted"> · {q.lecture_title}</span> : null}
-                    </span>
-                    <span className="font-mono text-xs text-ink-muted">
-                      {q.last_score ? `${q.last_score.correct} / ${q.last_score.total}` : "Not taken yet"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
+          <div className="flex min-w-0 flex-col gap-10">
+            <RecentLectures />
+            {d.decks.length > 0 ? <RecentQuizzes quizzes={d.recent_quizzes} /> : null}
+            <RecentChats />
+          </div>
+        </div>
       ) : null}
     </>
   );

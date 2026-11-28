@@ -41,7 +41,7 @@ function DecksSection({ subjectId }: { subjectId: number }) {
   return (
     <section aria-labelledby="decks-heading" className="mt-10">
       <div className="mb-3 flex items-center justify-between gap-4">
-        <h2 id="decks-heading" className="font-serif text-xl font-semibold">
+        <h2 id="decks-heading" className="text-xl font-semibold">
           Decks
         </h2>
         {adding ? null : (
@@ -52,7 +52,7 @@ function DecksSection({ subjectId }: { subjectId: number }) {
         )}
       </div>
       {adding ? (
-        <div className="mb-4 rounded-sm border border-line bg-paper-2 px-4 py-3">
+        <div className="mb-4 rounded-lg border border-line bg-paper-2 px-4 py-3">
           <NameForm
             label="Deck name"
             maxLength={120}
@@ -71,10 +71,10 @@ function DecksSection({ subjectId }: { subjectId: number }) {
         <EmptyState title="No decks yet" body="Create a deck to collect flashcards from this subject's lectures." />
       ) : null}
       {decks.data && decks.data.length > 0 ? (
-        <ul className="divide-y divide-line rounded-sm border border-line">
+        <ul className="divide-y divide-line panel">
           {decks.data.map((deck) => (
             <li key={deck.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
-              <Link to={`/library/decks/${deck.id}`} className="break-words font-medium hover:text-accent hover:underline">
+              <Link to={`/library/decks/${deck.id}`} className="break-words font-medium underline-offset-3 decoration-line-strong hover:underline">
                 {deck.name}
               </Link>
               <p className="text-sm text-ink-muted">
@@ -99,7 +99,7 @@ export default function SubjectPage() {
         <PageHeader title="Subject not found" />
         <p className="text-sm">
           This subject doesn't exist.{" "}
-          <Link to="/library" className="text-accent underline">
+          <Link to="/library" className="link">
             Back to Library
           </Link>
         </p>
@@ -122,13 +122,13 @@ export default function SubjectPage() {
         <EmptyState title="No lectures yet. Upload a lecture PDF to get started." />
       ) : null}
       {lectures.data && lectures.data.length > 0 ? (
-        <ul className="divide-y divide-line rounded-sm border border-line">
+        <ul className="divide-y divide-line panel">
           {lectures.data.map((lecture) => (
             <li key={lecture.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
               <div className="min-w-0">
                 <Link
                   to={`/library/lectures/${lecture.id}`}
-                  className="break-words font-medium hover:text-accent hover:underline"
+                  className="break-words font-medium underline-offset-3 decoration-line-strong hover:underline"
                 >
                   {lecture.title}
                 </Link>

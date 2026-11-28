@@ -50,6 +50,6 @@ describe("SlideList reading", () => {
     expect(screen.getAllByText("Read by Claude")).toHaveLength(2);
     expect(screen.queryByText("Needs image reading")).not.toBeInTheDocument();
     expect(screen.getByText("A bar chart.")).toBeInTheDocument();
-    expect(document.querySelector("p.font-serif")).toBeNull(); // no empty text paragraph
+    expect(document.querySelector("p.text-base")).toBeNull(); // no empty text paragraph
   });
 });

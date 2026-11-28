@@ -257,7 +257,7 @@ export interface Dashboard {
   new_count: number;
   reviewed_today: number;
   streak_days: number;
-  activity: { date: string; reviews: number }[];
+  activity: { date: string; reviews: number; quiz_answers: number }[];
   decks: DashboardDeck[];
   recent_quizzes: {
     id: number;

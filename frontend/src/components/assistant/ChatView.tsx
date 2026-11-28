@@ -98,7 +98,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
 
   return (
     <section aria-label="Chat" className="flex min-w-0 flex-col gap-4">
-      {ai.data && !ai.data.configured ? <p className="rounded-sm border border-line bg-paper-2 px-4 py-3 text-sm">{NOT_CONFIGURED}</p> : null}
+      {ai.data && !ai.data.configured ? <p className="rounded-lg border border-line bg-paper-2 px-4 py-3 text-sm">{NOT_CONFIGURED}</p> : null}
       {detail.isPending && conversationId !== undefined ? <Spinner label="Loading chat" /> : null}
       {detail.isError ? <ErrorNotice error={detail.error} /> : null}
       {conversationId === undefined && !shown ? (
@@ -107,7 +107,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
           <label className="flex flex-col gap-1 text-xs font-medium text-ink-muted">
             Search in
             <select
-              className="min-h-8 max-w-sm rounded-sm border border-line bg-paper px-2 text-sm"
+              className="field max-w-sm pr-8"
               value={scope}
               onChange={(e) => setScope(e.target.value)}
             >
@@ -129,13 +129,13 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
 
       <ul className="space-y-4">
         {messages.map((m) => (
-          <li key={m.id} className={m.role === "user" ? "ml-auto max-w-prose rounded-sm bg-paper-2 px-3 py-2 text-sm" : "text-sm"}>
+          <li key={m.id} className={m.role === "user" ? "ml-auto max-w-prose rounded-lg border border-line bg-paper-2 px-3.5 py-2 text-sm" : "text-sm"}>
             {m.role === "user" ? m.content : <AnswerText text={m.content} citations={m.citations} />}
           </li>
         ))}
         {shown ? (
           <>
-            <li className="ml-auto max-w-prose rounded-sm bg-paper-2 px-3 py-2 text-sm">{shown.question}</li>
+            <li className="ml-auto max-w-prose rounded-lg border border-line bg-paper-2 px-3.5 py-2 text-sm">{shown.question}</li>
             <li className="text-sm">
               {shown.answer ? <AnswerText text={shown.answer} citations={shown.sources} /> : <Spinner label="Searching your slides" />}
             </li>
@@ -150,7 +150,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
         <div className="space-y-2">
           <ErrorNotice error={error} />
           {error instanceof ApiError && error.code === "budget_reached" ? (
-            <Link to="/usage" className="text-sm text-accent underline">
+            <Link to="/usage" className="link text-sm">
               See usage
             </Link>
           ) : null}
@@ -180,7 +180,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
                 void send();
               }
             }}
-            className="mt-1 block w-full rounded-sm border border-line bg-paper px-2 py-1.5 text-sm text-ink"
+            className="field mt-1 block w-full"
           />
         </label>
         <Button type="submit" variant="primary" disabled={streaming || !ready || !text.trim()}>

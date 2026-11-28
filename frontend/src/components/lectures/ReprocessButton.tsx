@@ -33,7 +33,7 @@ export function ReprocessButton({ lectureId, onStarted }: { lectureId: number; o
   }
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-3 rounded-sm bg-paper-2 px-4 py-2.5"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper-2 px-4 py-2.5"
       onKeyDown={(e) => {
         if (e.key === "Escape") close();
       }}

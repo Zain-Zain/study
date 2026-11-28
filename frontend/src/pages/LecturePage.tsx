@@ -70,7 +70,7 @@ function LectureTitle({ lecture }: { lecture: LectureDetail }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 break-words font-serif text-2xl font-semibold tracking-tight">{lecture.title}</h1>
+        <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight">{lecture.title}</h1>
         <div className="flex shrink-0 gap-1">
           <Button ref={renameBtn} variant="ghost" aria-label="Rename lecture" onClick={() => setMode("rename")} className="!px-2">
             <Pencil aria-hidden className="size-4" />
@@ -81,7 +81,7 @@ function LectureTitle({ lecture }: { lecture: LectureDetail }) {
         </div>
       </div>
       {mode === "delete" ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-paper-2 px-4 py-2.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper-2 px-4 py-2.5">
           <p role="alert" className="text-sm">
             Delete '{lecture.title}'? This can't be undone.
             {remove.error ? <span className="mt-1 block text-danger">{fieldMessage(remove.error)}</span> : null}
@@ -135,7 +135,7 @@ export default function LecturePage() {
     return (
       <p className="text-sm">
         This lecture doesn't exist.{" "}
-        <Link to="/library" className="text-accent underline">
+        <Link to="/library" className="link">
           Back to Library
         </Link>
       </p>
@@ -155,7 +155,7 @@ export default function LecturePage() {
         ]}
       />
       {notice ? (
-        <p role="status" className="mb-3 rounded-sm border border-line bg-paper-2 px-3 py-2 text-sm">
+        <p role="status" className="mb-3 rounded-lg border border-line bg-paper-2 px-3 py-2 text-sm">
           {notice}
         </p>
       ) : null}
@@ -190,7 +190,7 @@ export default function LecturePage() {
           />
           <SummaryView lectureId={lectureId} />
           {data.warnings.length > 0 ? (
-            <details className="mb-4 rounded-sm border border-line px-3 py-2 text-sm">
+            <details className="mb-4 rounded-lg border border-line px-3 py-2 text-sm">
               <summary className="cursor-pointer font-medium">Warnings ({data.warnings.length})</summary>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 {data.warnings.map((w, i) => (

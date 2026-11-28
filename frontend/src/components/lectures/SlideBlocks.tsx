@@ -78,7 +78,7 @@ export function SlideBlocks({ blocks }: { blocks: Block[] }) {
       out.push(<BulletList key={i} nodes={buildBulletTree(run)} />);
     } else if (block.type === "heading") {
       out.push(
-        <h3 key={i} className="font-serif text-base font-semibold">
+        <h3 key={i} className="text-base font-semibold">
           {block.text}
         </h3>,
       );

@@ -114,7 +114,7 @@ export default function QuizTakePage() {
     return (
       <p className="text-sm">
         This quiz doesn't exist.{" "}
-        <Link to="/quiz" className="text-accent underline">
+        <Link to="/quiz" className="link">
           Back to quizzes
         </Link>
       </p>
@@ -132,10 +132,10 @@ export default function QuizTakePage() {
     return (
       <>
         {crumbs}
-        <h1 className="font-serif text-2xl font-semibold tracking-tight">{data.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{data.title}</h1>
         <p className="mt-3 text-sm">
           This quiz has no questions.{" "}
-          <Link to="/quiz" className="text-accent underline">
+          <Link to="/quiz" className="link">
             Back to quizzes
           </Link>
         </p>
@@ -147,14 +147,14 @@ export default function QuizTakePage() {
     return (
       <>
         {crumbs}
-        <h1 className="font-serif text-2xl font-semibold tracking-tight">{data.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{data.title}</h1>
         <div
           ref={score}
           tabIndex={-1}
           aria-live="polite"
           className="mt-4 outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <p className="font-serif text-xl font-semibold">
+          <p className="text-xl font-semibold">
             Score {correct} / {total}
           </p>
         </div>
@@ -164,7 +164,7 @@ export default function QuizTakePage() {
           </Button>
           <Link
             to="/quiz"
-            className="inline-flex min-h-8 items-center rounded-sm border border-line bg-paper px-3 text-sm font-medium hover:bg-paper-2"
+            className="inline-flex min-h-8 items-center rounded-sm border border-line bg-surface px-3 text-sm font-medium shadow-xs transition-colors hover:border-line-strong hover:bg-hover"
           >
             Back to quizzes
           </Link>
@@ -183,7 +183,7 @@ export default function QuizTakePage() {
         ref={stem}
         id="quiz-stem"
         tabIndex={-1}
-        className="mt-1 max-w-prose whitespace-pre-wrap break-words font-serif text-xl font-semibold outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className="mt-1 max-w-prose whitespace-pre-wrap break-words text-xl font-semibold outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         {question.stem}
       </h1>
@@ -196,7 +196,7 @@ export default function QuizTakePage() {
               key={i}
               className={`flex items-start gap-3 rounded-sm border px-3 py-2 ${
                 isCorrect ? "border-accent bg-accent/10" : isWrongPick ? "border-danger bg-paper-2" : "border-line"
-              } ${result ? "" : "cursor-pointer hover:bg-paper-2"}`}
+              } ${result ? "" : "cursor-pointer hover:bg-hover"}`}
             >
               <input
                 type="radio"
@@ -206,13 +206,13 @@ export default function QuizTakePage() {
                 disabled={result !== null}
                 onChange={() => setChosen(i)}
               />
-              <span className="min-w-0 flex-1 font-serif text-base">
-                <span className="mr-1 font-mono text-sm text-ink-muted">
+              <span className="min-w-0 flex-1 text-base">
+                <span className="mr-1 text-sm text-ink-muted tabular-nums">
                   {i + 1}.
                 </span>
                 {option}
               </span>
-              {isCorrect ? <span className="text-sm font-medium text-accent">Correct</span> : null}
+              {isCorrect ? <span className="text-sm font-medium text-ok">Correct</span> : null}
               {isWrongPick ? <span className="text-sm font-medium text-danger">Your answer</span> : null}
             </label>
           );
@@ -229,12 +229,12 @@ export default function QuizTakePage() {
           ref={feedback}
           tabIndex={-1}
           aria-live="polite"
-          className="mt-4 max-w-prose rounded-sm border border-line bg-paper-2 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="mt-4 max-w-prose rounded-lg border border-line bg-paper-2 px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <p className="font-medium">
             {result.correct ? "Correct." : `Not quite. The correct answer is ${result.correct_index + 1}.`}
           </p>
-          <p className="mt-1 font-serif text-base">{result.explanation}</p>
+          <p className="mt-1 text-base">{result.explanation}</p>
           <div className="mt-2">
             <SlideChips lectureId={data.lecture_id} slides={result.source_slides} />
           </div>

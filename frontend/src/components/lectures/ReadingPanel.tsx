@@ -66,7 +66,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
           aria-valuemin={0}
           aria-valuenow={done}
           aria-valuemax={total}
-          className="h-1.5 overflow-hidden rounded-sm bg-line"
+          className="h-1 overflow-hidden rounded-full bg-line"
         >
           <div
             className="h-full bg-accent"
@@ -100,7 +100,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
   const tooBig = canRead && overBudget(data.worst_case_cost_usd, budget.remaining_usd);
 
   return (
-    <section aria-label="Slide reading" className="mb-4 rounded-sm border border-line bg-paper-2 px-4 py-3">
+    <section aria-label="Slide reading" className="mb-4 rounded-lg border border-line bg-paper-2 px-4 py-3">
       <div ref={status} tabIndex={-1} aria-live="polite" className="outline-none focus-visible:ring-2 focus-visible:ring-accent">
         {body}
       </div>
@@ -111,7 +111,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
         </p>
       ) : null}
       {failed && job?.error ? (
-        <div role="alert" className="mt-2 rounded-sm border border-danger/40 bg-paper px-3 py-2 text-sm text-danger">
+        <div role="alert" className="mt-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
           {job.error}
         </div>
       ) : null}

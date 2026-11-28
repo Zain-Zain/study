@@ -10,7 +10,7 @@ export default function NotFoundPage() {
         title="Nothing here"
         body="That address doesn't match any page."
         action={
-          <Link to="/library" className="text-sm font-medium text-accent underline underline-offset-2 hover:text-accent-hover">
+          <Link to="/library" className="link text-sm font-medium">
             Go to the Library
           </Link>
         }

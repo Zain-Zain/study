@@ -25,15 +25,15 @@ export function WelcomeNotice() {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 backdrop-blur-[2px]">
       <div
         role="dialog"
         aria-modal="true"
         aria-label="Heads up"
         aria-describedby="welcome-text"
-        className="w-full max-w-sm rounded-sm border border-line bg-paper p-6 shadow-lg"
+        className="w-full max-w-sm rounded-xl border border-line bg-surface p-6 shadow-2xl shadow-black/30"
       >
-        <p id="welcome-text" className="text-sm">
+        <p id="welcome-text" className="text-sm leading-relaxed">
           dont burn through my credits so be mindful and all the slides you put in this i will be
           looking through so dont blame me
         </p>

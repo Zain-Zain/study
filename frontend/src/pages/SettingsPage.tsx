@@ -21,7 +21,7 @@ function StudySection() {
 
   return (
     <>
-      <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-ink-muted">Study</h2>
+      <h2 className="mb-3 mt-10 section-title">Study</h2>
       {settings.isError ? <ErrorNotice error={settings.error} /> : null}
       <form
         noValidate
@@ -45,7 +45,7 @@ function StudySection() {
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "new-cards-error" : undefined}
             onChange={(e) => { setDraft(e.target.value); setSaved(false); update.reset(); }}
-            className="mt-1 w-28 rounded-sm border border-line bg-paper px-2 py-1 font-mono text-sm"
+            className="field mt-1 w-28 tabular-nums"
           />
         </div>
         <Button type="submit" variant="primary" disabled={!settings.data || value === "" || update.isPending} className="mt-6">
@@ -72,12 +72,12 @@ export default function SettingsPage() {
   const status = useAiStatus();
   return (
     <>
-      <PageHeader title="Settings" />
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-muted">AI status</h2>
+      <PageHeader title="Settings" description="How the app is set up and how many new cards you see a day." />
+      <h2 className="mb-3 section-title">AI status</h2>
       {health.isPending ? <Spinner /> : null}
       {health.isError ? <ErrorNotice error={health.error} /> : null}
       {health.data ? (
-        <dl className="divide-y divide-line rounded-sm border border-line text-sm">
+        <dl className="divide-y divide-line panel text-sm">
           <div className="flex justify-between gap-4 px-4 py-2.5">
             <dt className="text-ink-muted">Anthropic API key</dt>
             <dd className="text-right">
@@ -93,7 +93,7 @@ export default function SettingsPage() {
           </div>
           <div className="flex justify-between gap-4 px-4 py-2.5">
             <dt className="text-ink-muted">Model</dt>
-            <dd className="font-mono text-xs leading-5">{health.data.ai.model}</dd>
+            <dd className="font-mono text-xs leading-5 text-ink-muted">{health.data.ai.model}</dd>
           </div>
           <div className="flex justify-between gap-4 px-4 py-2.5">
             <dt className="text-ink-muted">Monthly budget</dt>
@@ -102,8 +102,8 @@ export default function SettingsPage() {
                 <>
                   <span>
                     {formatUsd(status.data.spent_usd)} of {formatUsd(status.data.monthly_cap_usd)} used
-                  </span>{" "}
-                  <Link to="/usage" className="text-accent underline">
+                  </span>
+                  <Link to="/usage" className="link ml-3">
                     View usage
                   </Link>
                 </>

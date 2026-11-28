@@ -39,7 +39,7 @@ function QuizRow({
     <li className="px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <Link to={`/quiz/${quiz.id}`} className="font-serif text-base font-semibold text-accent hover:underline">
+          <Link to={`/quiz/${quiz.id}`} className="text-base font-semibold underline-offset-3 decoration-line-strong hover:underline">
             {quiz.title}
           </Link>
           <p className="text-sm text-ink-muted">
@@ -58,7 +58,7 @@ function QuizRow({
         </Button>
       </div>
       {confirming ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-paper-2 px-4 py-2.5">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper-2 px-4 py-2.5">
           <p role="alert" className="text-sm">
             Delete '{quiz.title}'? This can't be undone.
             {error ? <span className="mt-1 block text-danger">{fieldMessage(error)}</span> : null}
@@ -86,7 +86,7 @@ export default function QuizPage() {
 
   return (
     <>
-      <PageHeader title="Quiz" />
+      <PageHeader title="Quiz" description="Quizzes you've made from your lectures, newest first." />
       <div ref={noticeRegion} tabIndex={-1} aria-live="polite" className="mb-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent">
         {notice}
       </div>
@@ -96,7 +96,7 @@ export default function QuizPage() {
         <EmptyState title="No quizzes yet. Make one from a lecture page." />
       ) : null}
       {quizzes.data && quizzes.data.length > 0 ? (
-        <ul className="divide-y divide-line rounded-sm border border-line">
+        <ul className="divide-y divide-line panel">
           {quizzes.data.map((quiz) => (
             <QuizRow
               key={quiz.id}

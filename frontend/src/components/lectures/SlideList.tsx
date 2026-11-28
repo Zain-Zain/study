@@ -5,7 +5,7 @@ import { SlideBlocks } from "./SlideBlocks";
 export function SlideList({ lectureId, slides }: { lectureId: number; slides: Slide[] }) {
   const image = (n: number, size: "thumb" | "full") => `/api/lectures/${lectureId}/slides/${n}/image?size=${size}`;
   return (
-    <ul className="divide-y divide-line rounded-sm border border-line">
+    <ul className="divide-y divide-line panel">
       {slides.map((slide) => (
         <li key={slide.number} id={`slide-${slide.number}`} className="flex scroll-mt-4 flex-col gap-3 px-4 py-3 sm:flex-row">
           {slide.has_image ? (
@@ -29,13 +29,13 @@ export function SlideList({ lectureId, slides }: { lectureId: number; slides: Sl
           )}
           <div className="min-w-0 flex-1">
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xs text-ink-muted">{slide.number}</span>
+              <span className="text-xs text-ink-muted tabular-nums">{slide.number}</span>
               {slide.vision_text !== null ? (
-                <span className="rounded-sm border border-line bg-paper-2 px-1.5 py-0.5 text-xs font-medium">
+                <span className="rounded-xs border border-line bg-paper-2 px-1.5 py-0.5 text-xs font-medium text-ink-muted">
                   Read by Claude
                 </span>
               ) : slide.needs_vision ? (
-                <span className="rounded-sm border border-line bg-paper-2 px-1.5 py-0.5 text-xs font-medium">
+                <span className="rounded-xs border border-line bg-paper-2 px-1.5 py-0.5 text-xs font-medium text-ink-muted">
                   Needs image reading
                 </span>
               ) : null}
@@ -43,9 +43,9 @@ export function SlideList({ lectureId, slides }: { lectureId: number; slides: Sl
             <SlideBlocks blocks={slide.blocks} />
             {slide.vision_text !== null ? (
               <section className="mt-3 border-t border-line pt-2">
-                <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-muted">Read by Claude</h3>
+                <h3 className="mb-1 text-xs font-medium text-ink-muted">Read by Claude</h3>
                 {slide.vision_text ? (
-                  <p className="whitespace-pre-wrap break-words font-serif text-base">{slide.vision_text}</p>
+                  <p className="whitespace-pre-wrap break-words text-base">{slide.vision_text}</p>
                 ) : null}
                 {slide.vision_description ? (
                   <>

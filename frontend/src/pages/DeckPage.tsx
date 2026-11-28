@@ -62,7 +62,7 @@ function DeckTitle({ deck }: { deck: Deck }) {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 break-words font-serif text-2xl font-semibold tracking-tight">{deck.name}</h1>
+        <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight">{deck.name}</h1>
         <div className="flex shrink-0 gap-1">
           <Button ref={renameBtn} variant="ghost" aria-label="Rename deck" onClick={() => setMode("rename")} className="!px-2">
             <Pencil aria-hidden className="size-4" />
@@ -73,7 +73,7 @@ function DeckTitle({ deck }: { deck: Deck }) {
         </div>
       </div>
       {mode === "delete" ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-paper-2 px-4 py-2.5">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper-2 px-4 py-2.5">
           <p role="alert" className="text-sm">
             Delete '{deck.name}' and all its cards? This can't be undone.
             {remove.error ? <span className="mt-1 block text-danger">{fieldMessage(remove.error)}</span> : null}
@@ -112,7 +112,7 @@ export default function DeckPage() {
     return (
       <p className="text-sm">
         This deck doesn't exist.{" "}
-        <Link to="/library" className="text-accent underline">
+        <Link to="/library" className="link">
           Back to Library
         </Link>
       </p>

@@ -28,12 +28,13 @@ export function RatingBar({
           variant={n === 4 ? "primary" : "secondary"}
           disabled={disabled}
           onClick={() => onRate(n)}
-          className="py-1.5"
+          className="!h-auto flex-col !gap-0.5 py-2"
           aria-label={`${n} ${label}${previews[String(n)] === undefined ? "" : `, next in ${spokenInterval(previews[String(n)])}`}`}
         >
-          <span>
-            {n} {label} ·{" "}
-            <span className="font-mono text-xs">{previews[String(n)] === undefined ? "" : formatInterval(previews[String(n)])}</span>
+          <span>{label}</span>
+          <span className={`text-xs font-normal tabular-nums ${n === 4 ? "opacity-70" : "text-ink-muted"}`}>
+            {n}
+            {previews[String(n)] === undefined ? "" : ` · ${formatInterval(previews[String(n)])}`}
           </span>
         </Button>
       ))}

@@ -144,7 +144,7 @@ export function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardSt
       </div>
 
       {confirming ? (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-sm bg-paper-2 px-4 py-2.5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper-2 px-4 py-2.5">
           <p role="alert" className="text-sm">
             Approve {plural(supportedDrafts, "supported draft", "supported drafts")}? Weak ones stay as drafts.
             {approveAll.error ? <span className="mt-1 block text-danger">{fieldMessage(approveAll.error)}</span> : null}
@@ -179,7 +179,7 @@ export function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardSt
       ) : null}
 
       {adding ? (
-        <div className="mb-4 rounded-sm border border-line bg-paper-2 px-4 py-3">
+        <div className="mb-4 rounded-lg border border-line bg-paper-2 px-4 py-3">
           <CardEditor
             submitLabel="Add card"
             pending={create.isPending}
@@ -214,7 +214,7 @@ export function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardSt
           title={EMPTY[status]}
           action={
             status === "draft" ? (
-              <Link to={`/library/subjects/${deck.subject_id}`} className="text-sm text-accent underline">
+              <Link to={`/library/subjects/${deck.subject_id}`} className="link text-sm">
                 Go to subject
               </Link>
             ) : undefined
@@ -223,7 +223,7 @@ export function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardSt
       ) : null}
       {list.length > 0 ? (
         <>
-          <p className="mb-2 font-mono text-xs text-ink-muted">Keys: j/k move · a approve · r reject · e edit</p>
+          <p className="mb-2 text-xs text-ink-muted tabular-nums">Keys: j/k move · a approve · r reject · e edit</p>
           <ul ref={listRef} className="space-y-3">
             {list.map((card) => (
               <li
@@ -250,7 +250,7 @@ export function CardList({ deck, status, tabsRef }: { deck: Deck; status: CardSt
                   <>
                     <CardView card={card} />
                     {card.status === "approved" ? (
-                      <p className="mt-2 font-mono text-xs text-ink-muted">
+                      <p className="mt-2 text-xs text-ink-muted tabular-nums">
                         {dueLabel(card)}
                         {card.due_at ? ` · every ${formatInterval(card.interval_days)}` : ""}
                       </p>

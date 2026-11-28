@@ -20,7 +20,7 @@ import { ErrorNotice } from "../ui/ErrorNotice";
 const NOT_CONFIGURED =
   "Making study material needs an Anthropic API key. Add ANTHROPIC_API_KEY to backend/.env and restart the backend.";
 
-const selectClass = "min-h-8 rounded-sm border border-line bg-paper px-2 text-sm";
+const selectClass = "field pr-8";
 
 interface BlockProps {
   heading: string;
@@ -136,7 +136,7 @@ function Block({
 
   return (
     <div className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-      <h3 className="font-serif text-base font-semibold">{heading}</h3>
+      <h3 className="text-base font-semibold">{heading}</h3>
       {options ? <div className="mt-2 flex flex-wrap items-end gap-3">{options}</div> : null}
       {line ? <p className="mt-2 text-sm text-ink-muted">{line}</p> : null}
       {estimate.isError && !data ? (
@@ -158,7 +158,7 @@ function Block({
             aria-valuemin={0}
             aria-valuenow={job.progress.done}
             aria-valuemax={job.progress.total}
-            className="mt-1 h-1.5 max-w-60 overflow-hidden rounded-sm bg-line"
+            className="mt-1 h-1 max-w-60 overflow-hidden rounded-full bg-line"
           >
             <div
               className="h-full bg-accent"
@@ -170,7 +170,7 @@ function Block({
         ) : null}
       </div>
       {failed && job?.error ? (
-        <div role="alert" className="mt-2 rounded-sm border border-danger/40 bg-paper px-3 py-2 text-sm text-danger">
+        <div role="alert" className="mt-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
           {job.error}
           {partial > 0 ? ` ${plural(partial, "card was", "cards were")} added before it stopped.` : ""}
         </div>
@@ -260,10 +260,10 @@ export function GeneratePanel({
   if (ai.isError && !ai.data) return <ErrorNotice error={ai.error} />;
   if (!ai.data) return null;
 
-  const heading = <h2 className="font-serif text-lg font-semibold">Make study material</h2>;
+  const heading = <h2 className="text-lg font-semibold">Make study material</h2>;
   if (!ai.data.configured) {
     return (
-      <section aria-label="Make study material" className="mb-4 rounded-sm border border-line bg-paper-2 px-4 py-3">
+      <section aria-label="Make study material" className="mb-4 rounded-lg border border-line bg-paper-2 px-4 py-3">
         {heading}
         <p className="mt-1 text-sm">{NOT_CONFIGURED}</p>
       </section>
@@ -277,7 +277,7 @@ export function GeneratePanel({
   const deckName = lectureTitle.slice(0, 120);
 
   return (
-    <section aria-label="Make study material" className="mb-4 rounded-sm border border-line bg-paper-2 px-4 py-3">
+    <section aria-label="Make study material" className="mb-4 rounded-lg border border-line bg-paper-2 px-4 py-3">
       {heading}
       {anyActive ? <p className="mt-1 text-sm text-ink-muted">Wait for the current job to finish.</p> : null}
       <div className="mt-3 space-y-4">
@@ -350,7 +350,7 @@ export function GeneratePanel({
               <>
                 {text}
                 {deckId ? (
-                  <Link to={`/library/decks/${deckId}`} className="text-accent underline">
+                  <Link to={`/library/decks/${deckId}`} className="link">
                     Review them
                   </Link>
                 ) : (
@@ -386,7 +386,7 @@ export function GeneratePanel({
             job.result?.quiz_id ? (
               <>
                 Quiz ready.{" "}
-                <Link to={`/quiz/${job.result.quiz_id}`} className="text-accent underline">
+                <Link to={`/quiz/${job.result.quiz_id}`} className="link">
                   Take it
                 </Link>
               </>

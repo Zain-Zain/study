@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.timezones import local_day_bounds
-from app.models import Card, Deck, Review, Subject, User
+from app.models import Card, Deck, QuizAttempt, Review, Subject, User
 from app.schemas.dashboard import (
     ActivityDay,
     DashboardDeck,
@@ -15,7 +15,7 @@ from app.schemas.dashboard import (
 from app.services.quizzes import list_quizzes
 from app.services.study import _count, due_cards_query, new_cards_query, new_remaining
 
-ACTIVITY_DAYS = 14
+ACTIVITY_DAYS = 365  # the contribution grid on the dashboard
 RETENTION_DAYS = 30
 STREAK_LOOKBACK_DAYS = 365  # streaks longer than this stop counting
 RECENT_QUIZZES = 5
@@ -43,6 +43,22 @@ def _review_days(
             total += 1
             passed += rating >= 3
     return per_day, total, passed
+
+
+def _quiz_days(db: Session, user: User, now: datetime, tz: ZoneInfo) -> dict[date, int]:
+    """Quiz questions answered per local day over the activity window."""
+    today = now.astimezone(tz).date()
+    first = today - timedelta(days=ACTIVITY_DAYS - 1)
+    start, _ = local_day_bounds(datetime(first.year, first.month, first.day, 12, tzinfo=tz), tz)
+    per_day: dict[date, int] = {}
+    for (answered_at,) in db.execute(
+        select(QuizAttempt.answered_at).where(
+            QuizAttempt.user_id == user.id, QuizAttempt.answered_at >= start
+        )
+    ):
+        day = answered_at.astimezone(tz).date()
+        per_day[day] = per_day.get(day, 0) + 1
+    return per_day
 
 
 def _streak(per_day: dict[date, int], today: date) -> int:
@@ -108,6 +124,7 @@ def build_dashboard(db: Session, user: User, now: datetime, tz: ZoneInfo) -> Das
     today = now.astimezone(tz).date()
     allowed_new = new_remaining(db, user, now, tz)
     per_day, total, passed = _review_days(db, user, now, tz)
+    quiz_days = _quiz_days(db, user, now, tz)
     quizzes = list_quizzes(db, user, None)[:RECENT_QUIZZES]
     return DashboardOut(
         due_count=_count(db, due_cards_query(user, now, tz)),
@@ -115,7 +132,11 @@ def build_dashboard(db: Session, user: User, now: datetime, tz: ZoneInfo) -> Das
         reviewed_today=per_day.get(today, 0),
         streak_days=_streak(per_day, today),
         activity=[
-            ActivityDay(date=day.isoformat(), reviews=per_day.get(day, 0))
+            ActivityDay(
+                date=day.isoformat(),
+                reviews=per_day.get(day, 0),
+                quiz_answers=quiz_days.get(day, 0),
+            )
             for day in (today - timedelta(days=i) for i in range(ACTIVITY_DAYS - 1, -1, -1))
         ],
         decks=_deck_rows(db, user, now, tz, allowed_new),

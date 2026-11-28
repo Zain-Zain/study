@@ -60,10 +60,10 @@ def test_empty_user(client, clock):
     assert body["reviewed_today"] == 0 and body["streak_days"] == 0
     assert body["retention_30d"] is None
     assert body["decks"] == [] and body["recent_quizzes"] == []
-    assert len(body["activity"]) == 14
-    assert all(d["reviews"] == 0 for d in body["activity"])
+    assert len(body["activity"]) == 365
+    assert all(d["reviews"] == 0 and d["quiz_answers"] == 0 for d in body["activity"])
     assert body["activity"][-1]["date"] == "2026-11-27"
-    assert body["activity"][0]["date"] == "2026-11-14"
+    assert body["activity"][0]["date"] == "2025-11-28"
 
 
 def test_bad_tz_is_422(client, clock):
@@ -103,11 +103,11 @@ def test_streak_across_utc_midnight_in_la(client, factory, clock):
     review(factory, client, cid, datetime(2026, 11, 26, 3, 0, tzinfo=UTC))  # Nov 25 local
     la = dash(client, tz=LA).json()
     assert la["streak_days"] == 2 and la["reviewed_today"] == 1
-    assert la["activity"][-1] == {"date": "2026-11-26", "reviews": 1}
-    assert la["activity"][-2] == {"date": "2026-11-25", "reviews": 1}
+    assert la["activity"][-1] == {"date": "2026-11-26", "reviews": 1, "quiz_answers": 0}
+    assert la["activity"][-2] == {"date": "2026-11-25", "reviews": 1, "quiz_answers": 0}
     utc = dash(client).json()
-    assert utc["activity"][-1] == {"date": "2026-11-27", "reviews": 1}
-    assert utc["activity"][-2] == {"date": "2026-11-26", "reviews": 1}
+    assert utc["activity"][-1] == {"date": "2026-11-27", "reviews": 1, "quiz_answers": 0}
+    assert utc["activity"][-2] == {"date": "2026-11-26", "reviews": 1, "quiz_answers": 0}
 
 
 def test_activity_buckets_and_retention(client, factory, clock):
@@ -116,15 +116,41 @@ def test_activity_buckets_and_retention(client, factory, clock):
     review(factory, client, cid, NOW, rating=5)
     review(factory, client, cid, NOW - timedelta(hours=1), rating=2)
     review(factory, client, cid, NOW - timedelta(days=13), rating=3)
-    review(factory, client, cid, NOW - timedelta(days=14), rating=1)  # outside activity
+    review(factory, client, cid, NOW - timedelta(days=14), rating=1)
     review(factory, client, cid, NOW - timedelta(days=29), rating=4)
     review(factory, client, cid, NOW - timedelta(days=30), rating=0)  # outside retention
     body = dash(client).json()
     counts = {d["date"]: d["reviews"] for d in body["activity"]}
-    assert counts["2026-11-27"] == 2 and counts["2026-11-14"] == 1
-    assert sum(counts.values()) == 3
+    assert counts["2026-11-27"] == 2 and counts["2026-11-14"] == 1 and counts["2026-11-13"] == 1
+    assert counts["2026-10-29"] == 1 and counts["2026-10-28"] == 1
+    assert sum(counts.values()) == 6
     # 30-day window: ratings 5, 2, 3, 1, 4 -> 3 of 5 pass
     assert body["retention_30d"] == pytest.approx(3 / 5)
+
+
+def test_activity_counts_quiz_answers_per_day(client, factory, clock):
+    make_subject(client)
+    lid = seed_lecture(factory, client, "Lecture one")
+    uid = client.app.state.local_user_id
+    with factory() as db:
+        other = User(email="q@example.com", monthly_budget_usd=1.0)
+        quiz = Quiz(user_id=uid, lecture_id=lid, title="Q")
+        db.add_all([other, quiz])
+        db.flush()
+        q = QuizQuestion(quiz_id=quiz.id, position=0, stem="s", options=["a", "b"],
+                         correct_index=0, explanation="e", difficulty="easy")
+        db.add(q)
+        db.flush()
+        for at in (NOW, NOW - timedelta(minutes=5), NOW - timedelta(days=200), NOW - timedelta(days=400)):
+            db.add(QuizAttempt(user_id=uid, question_id=q.id, chosen_index=0, correct=True, answered_at=at))
+        db.add(QuizAttempt(user_id=other.id, question_id=q.id, chosen_index=0, correct=True, answered_at=NOW))
+        db.commit()
+    body = dash(client).json()
+    answers = {d["date"]: d["quiz_answers"] for d in body["activity"]}
+    assert answers["2026-11-27"] == 2  # theirs excluded
+    assert answers[(NOW - timedelta(days=200)).date().isoformat()] == 1
+    assert sum(answers.values()) == 3  # 400 days ago is outside the year
+    assert body["streak_days"] == 0  # streaks stay review-based
 
 
 def test_deck_counts_match_queue_and_cap(client, factory, clock):

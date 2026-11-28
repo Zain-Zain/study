@@ -13,7 +13,7 @@ interface CardEditorProps {
   onEdit: () => void;
 }
 
-const field = "mt-1 w-full rounded-sm border border-line bg-paper px-2.5 py-1.5 font-serif text-base aria-invalid:border-danger";
+const field = "field mt-1 w-full !text-base";
 
 export function CardEditor({ initial, submitLabel, pending, error, onSubmit, onCancel, onEdit }: CardEditorProps) {
   const [type, setType] = useState<CardType>(initial?.type ?? "qa");
@@ -49,7 +49,7 @@ export function CardEditor({ initial, submitLabel, pending, error, onSubmit, onC
             setType(e.target.value as CardType);
             onEdit();
           }}
-          className="mt-1 block rounded-sm border border-line bg-paper px-2.5 py-1.5 text-sm font-normal"
+          className="field mt-1 block font-normal"
         >
           <option value="qa">Question and answer</option>
           <option value="cloze">Cloze</option>

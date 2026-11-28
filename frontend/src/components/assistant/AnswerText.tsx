@@ -22,7 +22,7 @@ export function AnswerText({ text, citations }: { text: string; citations: Citat
                 <Link
                   to={`/library/lectures/${c.lecture_id}#slide-${c.slide}`}
                   aria-label={`${c.lecture_title}, slide ${c.slide}`}
-                  className="rounded-xs border border-line bg-paper px-1.5 py-0.5 font-mono text-xs text-accent hover:bg-paper-2 hover:underline"
+                  className="rounded-xs border border-line bg-paper-2 px-1.5 py-0.5 text-xs font-medium text-ink-muted tabular-nums transition-colors hover:border-line-strong hover:text-ink"
                 >
                   S{c.slide}
                 </Link>

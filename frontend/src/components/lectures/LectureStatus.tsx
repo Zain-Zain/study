@@ -4,11 +4,16 @@ export function LectureStatus({ lecture }: { lecture: Pick<Lecture, "status" | "
   const { status, progress, error } = lecture;
 
   if (status === "queued") return <span className="text-sm text-ink-muted">Waiting to start</span>;
-  if (status === "ready") return <span className="text-sm font-medium text-accent">Ready</span>;
+  if (status === "ready") return (
+      <span className="inline-flex items-center gap-1.5 text-sm text-ink-muted">
+        <span aria-hidden className="size-1.5 rounded-full bg-ok" />
+        Ready
+      </span>
+    );
   if (status === "failed") {
     return (
       <span className="text-sm">
-        <span className="font-medium text-danger">Failed</span>
+        <span className="inline-flex items-center gap-1.5 font-medium text-danger"><span aria-hidden className="size-1.5 rounded-full bg-danger" />Failed</span>
         {error ? <span className="mt-0.5 block text-ink-muted">{error}</span> : null}
       </span>
     );
@@ -24,7 +29,7 @@ export function LectureStatus({ lecture }: { lecture: Pick<Lecture, "status" | "
         aria-valuemin={0}
         aria-valuenow={done}
         aria-valuemax={total}
-        className="block h-1.5 overflow-hidden rounded-sm bg-line"
+        className="block h-1 overflow-hidden rounded-full bg-line"
       >
         <span
           className="block h-full bg-accent"

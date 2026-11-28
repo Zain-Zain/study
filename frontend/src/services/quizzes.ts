@@ -17,12 +17,15 @@ export function useQuiz(id: number) {
 }
 
 export function useAnswer(quizId: number) {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: ({ questionId, chosen }: { questionId: number; chosen: number }) =>
       apiFetch<AnswerResult>(`/quizzes/${quizId}/questions/${questionId}/answer`, {
         method: "POST",
         body: JSON.stringify({ chosen_index: chosen }),
       }),
+    // answers count towards the dashboard's activity grid
+    onSuccess: () => client.invalidateQueries({ queryKey: ["dashboard"] }),
   });
 }
 
