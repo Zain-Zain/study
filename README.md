@@ -1,63 +1,25 @@
 # lecture-study
 
-side project. upload lecture pdfs, get flashcards / quizzes out of them so i dont have to make them by hand before exams. uses claude haiku for the ai bits (cheapest one) with a monthly cap so it cant eat my credit.
+upload lecture pdfs, get flashcards / quizzes out of them so you dont have to make them. uses claude haiku for the ai bits with a monthly cap 
+see todo at the bottom i might do them
 
-still wip, see todo at the bottom
-
-## stack
-
-- backend: fastapi + sqlalchemy + alembic, sqlite for now. python 3.12
-- frontend: vite + react + ts + tailwind, tanstack query
-- pdf stuff: pdfplumber for text, pypdfium2 for rendering the slides to png
-
-## setup
-
-need python 3.12 (`brew install python@3.12`) and node 22
-
-```bash
-cd backend
-/opt/homebrew/bin/python3.12 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-cp .env.example .env
-cd ../frontend
-npm install
-```
-
-api key goes in `backend/.env` as `ANTHROPIC_API_KEY=...` (dont commit it, its gitignored). app runs fine without one, the ai stuff just wont work. i keep a small prepaid balance on the console with auto reload off
-
-## running it
+## running
 
 two terminals:
 
-```bash
+bash
 cd backend
 .venv/bin/uvicorn app.main:app --reload --port 8000
-```
 
-```bash
+
+bash
 cd frontend
 npm run dev
-```
 
-then open http://localhost:5173 (vite proxies /api to the backend). or in vscode run the `Dev: start all` task
 
-migrations run on startup. db is `backend/data/app.db`, uploads go in `backend/data/uploads/`. `rm -rf backend/data` wipes everything
+then open http://localhost:5173
 
-## env vars
-
-all optional, in `backend/.env`
-
-- `ANTHROPIC_API_KEY` - unset by default
-- `ANTHROPIC_MODEL` - `claude-haiku-5-5`
-- `APP_MONTHLY_BUDGET_USD` - 5.0, hard cap per month
-- `USER_MONTHLY_BUDGET_USD` - 0.25 (only matters once theres logins)
-- `DATABASE_URL`, `UPLOADS_DIR` - default to backend/data
-- `CORS_ORIGINS`, `LOG_LEVEL`
-- online only: `AUTH_MODE` (`local` default, `password` for logins), `SIGNUP_CODE`, `STATIC_DIR`, `R2_BUCKET`, `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`
-
-## uploading lectures
-
-open a subject and upload a pdf. max 25mb / 150 pages. uploading the same file again just opens the one you already have (stays in whatever subject it was first in).
+open a subject and upload a pdf. max 25mb / 150 pages (!!! c hnage). uploading the same file again just opens the one you already have (stays in whatever subject it was first in).
 
 it pulls the text out of every slide (headings, bullets, tables) and renders each slide to a png in the background, theres a progress bar. slides that are mostly screenshots/diagrams get flagged "needs image reading" since theres barely any text to pull out
 
@@ -165,3 +127,6 @@ api docs at http://127.0.0.1:8000/docs when the backend is up
 - [x] assistant that answers questions from the slides
 - [ ] anki export, cleanup
 - [x] deploy it somewhere w/ logins + postgres (study.zainsajid.dev)
+
+
+^^written with claude ngl
