@@ -8,7 +8,9 @@
       "image": "../Dockerfile",
       "image_build_context": "..",
       "max_instances": 1,
-      "instance_type": "standard-1"
+      "instance_type": "standard-1",
+      // run it in western europe, the neon db is in london
+      "constraints": { "regions": ["WEUR"] }
     }
   ],
   "durable_objects": {
