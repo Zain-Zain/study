@@ -1,4 +1,4 @@
-import { Container, getContainer } from "@cloudflare/containers";
+import { Container } from "@cloudflare/containers";
 
 const SECRETS = [
   "ANTHROPIC_API_KEY",
@@ -57,6 +57,8 @@ export class AppContainer extends Container<Env> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    return getContainer(env.APP, "main").fetch(request);
+    // a Durable Object's location is fixed when first created, so the EU one gets its own name
+    const app = env.APP.get(env.APP.idFromName("main-eu"), { locationHint: "weur" });
+    return app.fetch(request);
   },
 };
