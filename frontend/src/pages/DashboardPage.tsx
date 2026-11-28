@@ -69,7 +69,7 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title="Dashboard" />
+      <PageHeader title="Dashboard - very WIP" />
       {dash.isPending ? <Spinner label="Loading dashboard" /> : null}
       {dash.isError ? <ErrorNotice error={dash.error} /> : null}
       {d && d.decks.length === 0 ? (

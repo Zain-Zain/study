@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatUsd } from "./money";
+import { formatGbp, formatUsd } from "./money";
 
 describe("formatUsd", () => {
   it.each([
@@ -12,5 +12,13 @@ describe("formatUsd", () => {
     ["12.3456", "$12.35"],
   ])("%s -> %s", (input, expected) => {
     expect(formatUsd(input)).toBe(expected);
+  });
+});
+
+describe("formatGbp", () => {
+  it("converts at the fixed rate and uses the pound sign", () => {
+    expect(formatGbp("2")).toBe("£1.50");
+    expect(formatGbp("0")).toBe("£0.00");
+    expect(formatGbp("0.00001")).toBe("<£0.0001");
   });
 });

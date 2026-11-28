@@ -31,7 +31,7 @@ export function useMe() {
 export function useAuthSubmit(mode: "login" | "signup") {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { email: string; password: string; code?: string }) =>
+    mutationFn: (body: { email: string; password: string }) =>
       apiFetch<Omit<Me, "auth_mode">>(`/auth/${mode}`, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (user) => {
       qc.setQueryData<Me>(ME_KEY, { ...user, auth_mode: "password" });
@@ -54,7 +54,6 @@ export function useSignOut() {
 
 const MESSAGES: Record<string, string> = {
   bad_credentials: "Wrong email or password.",
-  bad_signup_code: "That invite code isn't right.",
   email_taken: "That email already has an account. Log in instead.",
   too_many_attempts: "Too many attempts. Wait a few minutes and try again.",
 };

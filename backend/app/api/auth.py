@@ -46,7 +46,7 @@ def signup(
     settings: Settings = Depends(get_app_settings),  # noqa: B008
     now: datetime = Depends(get_now),  # noqa: B008
 ):
-    user = service.signup(db, settings, body.email, body.password, body.code, _client_ip(request))
+    user = service.signup(db, settings, body.email, body.password)
     _set_cookie(response, service.start_session(db, user, settings, now), settings)
     return user
 

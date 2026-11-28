@@ -4,7 +4,6 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from pydantic import SecretStr
 from sqlalchemy import select, text
 
 from app.core.config import Settings
@@ -28,7 +27,7 @@ def _clean_limits():
 @pytest.fixture
 def pw_settings(settings):
     return settings.model_copy(
-        update={"auth_mode": "password", "signup_code": SecretStr("letmein"), "cookie_secure": False}
+        update={"auth_mode": "password", "cookie_secure": False}
     )
 
 
@@ -38,30 +37,26 @@ def pw(pw_settings):
         yield c
 
 
-def signup(c, email="a@example.com", code="letmein", password=PW):
+def signup(c, email="a@example.com", password=PW):
     return c.post(
         "/api/auth/signup",
-        json={"email": email, "password": password, "code": code},
+        json={"email": email, "password": password},
         headers=H,
     )
 
 
-def test_signup_code_rules(pw, pw_settings):
-    assert pw.post("/api/auth/signup", json={"email": "a@b.co", "password": PW}, headers=H
-                   ).json()["error"]["code"] == "bad_signup_code"
-    r = signup(pw, code="nope")
-    assert r.status_code == 403 and r.json()["error"]["code"] == "bad_signup_code"
-    r = signup(pw, email="  Mixed@Example.COM ")
+def test_signup_needs_no_code_and_any_password(pw):
+    r = signup(pw, email="  Mixed@Example.COM ", password="zain")
     assert r.status_code == 201 and r.json()["email"] == "mixed@example.com"
     assert pw.get("/api/auth/me").json()["email"] == "mixed@example.com"
-    # no code configured at all: nobody gets in
-    pw.app.state.settings = pw_settings.model_copy(update={"signup_code": None})
-    assert signup(pw, email="z@example.com", code="").status_code == 403
+    pw.cookies.clear()
+    assert pw.post("/api/auth/login", json={"email": "mixed@example.com", "password": "zain"},
+                   headers=H).status_code == 200
 
 
 def test_signup_validation(pw):
     assert signup(pw, email="nope").status_code == 422
-    assert signup(pw, password="short").status_code == 422
+    assert signup(pw, password="").status_code == 422
     assert signup(pw, email="a" * 250 + "@b.co").status_code == 422
 
 
@@ -103,7 +98,7 @@ def test_cookie_flags(pw_settings):
     s = pw_settings.model_copy(update={"cookie_secure": True})
     with TestClient(create_app(s), base_url="https://testserver") as c:
         r = c.post("/api/auth/signup",
-                   json={"email": "a@example.com", "password": PW, "code": "letmein"},
+                   json={"email": "a@example.com", "password": PW},
                    headers={"Origin": "https://testserver"})
     cookie = r.headers["set-cookie"].lower()
     assert cookie.startswith("session=")
@@ -119,15 +114,6 @@ def test_logout_kills_session(pw):
     assert pw.get("/api/auth/me").status_code == 401
     with pw.app.state.session_factory() as db:
         assert db.scalars(select(LoginSession)).all() == []
-
-
-def test_signup_code_guessing_is_limited(pw):
-    for _ in range(5):
-        assert signup(pw, code="nope").status_code == 403
-    r = signup(pw, code="letmein")  # even the right code waits out the lockout
-    assert r.status_code == 429 and r.json()["error"]["code"] == "too_many_attempts"
-    auth_service.reset_rate_limits()
-    assert signup(pw).status_code == 201
 
 
 def test_limiter_forgets_old_entries(monkeypatch):
@@ -170,7 +156,7 @@ def test_unauthenticated_api_and_docs_off(pw):
 
 
 def test_csrf_origin_check(pw):
-    body = {"email": "a@example.com", "password": PW, "code": "letmein"}
+    body = {"email": "a@example.com", "password": PW}
     r = pw.post("/api/auth/signup", json=body)
     assert r.status_code == 403 and r.json()["error"]["code"] == "bad_origin"
     r = pw.post("/api/auth/signup", json=body, headers={"Origin": "http://evil.example"})
@@ -183,14 +169,13 @@ def test_listed_cors_origin_is_allowed(pw_settings):
     s = pw_settings.model_copy(update={"cors_origins": ["https://app.example"]})
     with TestClient(create_app(s)) as c:
         r = c.post("/api/auth/signup",
-                   json={"email": "a@example.com", "password": PW, "code": "letmein"},
+                   json={"email": "a@example.com", "password": PW},
                    headers={"Origin": "https://app.example"})
     assert r.status_code == 201
 
 
 def test_local_mode_unchanged(client):
-    assert client.post("/api/auth/signup", json={"email": "a@b.co", "password": PW,
-                                                 "code": "x"}).status_code == 404
+    assert client.post("/api/auth/signup", json={"email": "a@b.co", "password": PW}).status_code == 404
     assert client.post("/api/auth/login", json={"email": "a@b.co", "password": PW}
                        ).status_code == 404
     me = client.get("/api/auth/me").json()

@@ -4,7 +4,7 @@ import { Outlet } from "react-router";
 import { Sidebar } from "./Sidebar";
 
 function Wordmark() {
-  return <span className="font-serif text-lg font-semibold tracking-tight">Lecture Study</span>;
+  return <span className="font-serif text-lg font-semibold tracking-tight">study</span>;
 }
 
 export function AppShell() {

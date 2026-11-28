@@ -73,12 +73,12 @@ describe("UsagePage", () => {
 
   it("shows the budget, totals and tables", async () => {
     renderPage();
-    expect(await screen.findByText("Spent $0.018 of $5.00 this month")).toBeInTheDocument();
+    expect(await screen.findByText("Spent £0.013 of £3.75 this month")).toBeInTheDocument();
     const meter = screen.getByRole("meter");
     expect(meter).toHaveAttribute("aria-valuemin", "0");
     expect(meter).toHaveAttribute("aria-valuemax", "5");
     expect(meter).toHaveAttribute("aria-valuenow", "0.018");
-    expect(meter).toHaveAttribute("aria-valuetext", "$0.018 of $5.00 used");
+    expect(meter).toHaveAttribute("aria-valuetext", "£0.013 of £3.75 used");
 
     const totals = screen.getByText("Cache writes").closest("dl")!;
     expect(within(totals).getByText("Calls", { selector: "dt" }).nextElementSibling).toHaveTextContent("3");
@@ -86,7 +86,7 @@ describe("UsagePage", () => {
 
     const byOp = screen.getByRole("table", { name: "By operation" });
     expect(within(byOp).getByText("Slide reading")).toBeInTheDocument();
-    expect(within(byOp).getByRole("cell", { name: "$0.018" })).toBeInTheDocument();
+    expect(within(byOp).getByRole("cell", { name: "£0.013" })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: "By day" })).toBeInTheDocument();
   });
 
@@ -128,7 +128,7 @@ describe("UsagePage", () => {
     const now = new Date();
     const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
     const label = prev.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-    expect(await screen.findByText(`Spent $0.018 of $5.00 in ${label}`)).toBeInTheDocument();
+    expect(await screen.findByText(`Spent £0.013 of £3.75 in ${label}`)).toBeInTheDocument();
     expect(screen.queryByText(/this month/)).not.toBeInTheDocument();
   });
 });

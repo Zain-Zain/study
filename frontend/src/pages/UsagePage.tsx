@@ -4,7 +4,7 @@ import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorNotice } from "../components/ui/ErrorNotice";
 import { Spinner } from "../components/ui/Spinner";
 import { Button } from "../components/ui/Button";
-import { formatUsd } from "../lib/money";
+import { formatGbp, USD_TO_GBP } from "../lib/money";
 import { useUsage } from "../services/ai";
 import type { Usage } from "../types/api";
 import { PageHeader } from "./PageHeader";
@@ -42,7 +42,7 @@ function Budget({ usage, month }: { usage: Usage; month: string }) {
   const cap = Number(app_cap_usd);
   const spent = Number(app_spent_usd);
   const pct = cap > 0 ? Math.min(100, (spent / cap) * 100) : 0;
-  const text = `${formatUsd(app_spent_usd)} of ${formatUsd(app_cap_usd)}`;
+  const text = `${formatGbp(app_spent_usd)} of ${formatGbp(app_cap_usd)}`;
   return (
     <div className="mb-6">
       <p className="text-sm">Spent {text} {month === currentMonth() ? "this month" : `in ${monthLabel(month)}`}</p>
@@ -59,7 +59,7 @@ function Budget({ usage, month }: { usage: Usage; month: string }) {
       </div>
       {user_cap_usd !== null ? (
         <p className="mt-2 text-sm text-ink-muted">
-          Your limit: {formatUsd(user_spent_usd)} of {formatUsd(user_cap_usd)}
+          Your limit: {formatGbp(user_spent_usd)} of {formatGbp(user_cap_usd)}
         </p>
       ) : null}
     </div>
@@ -74,7 +74,7 @@ function Totals({ usage }: { usage: Usage }) {
     ["Output tokens", count(t.output_tokens)],
     ["Cache writes", count(t.cache_creation_input_tokens)],
     ["Cache reads", count(t.cache_read_input_tokens)],
-    ["Cost", formatUsd(t.cost_usd)],
+    ["Cost", formatGbp(t.cost_usd)],
   ];
   return (
     <dl className="mb-6 divide-y divide-line rounded-sm border border-line text-sm">
@@ -112,7 +112,7 @@ function Tables({ usage }: { usage: Usage }) {
                 <td className={tdNum}>{count(row.calls)}</td>
                 <td className={tdNum}>{count(row.input_tokens)}</td>
                 <td className={tdNum}>{count(row.output_tokens)}</td>
-                <td className={tdNum}>{formatUsd(row.cost_usd)}</td>
+                <td className={tdNum}>{formatGbp(row.cost_usd)}</td>
               </tr>
             ))}
           </tbody>
@@ -135,7 +135,7 @@ function Tables({ usage }: { usage: Usage }) {
                   {row.date}
                 </th>
                 <td className={tdNum}>{count(row.calls)}</td>
-                <td className={tdNum}>{formatUsd(row.cost_usd)}</td>
+                <td className={tdNum}>{formatGbp(row.cost_usd)}</td>
               </tr>
             ))}
           </tbody>
@@ -168,6 +168,7 @@ export default function UsagePage() {
           </Button>
         </div>
       </PageHeader>
+      <p className="-mt-2 mb-4 text-xs text-ink-muted">Amounts in pounds, converted at £{USD_TO_GBP} per $1.</p>
       {usage.isPending ? <Spinner label="Loading usage" /> : null}
       {usage.isError ? <ErrorNotice error={usage.error} /> : null}
       {usage.data ? (

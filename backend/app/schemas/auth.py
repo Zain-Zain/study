@@ -12,8 +12,7 @@ class LoginIn(BaseModel):
 
 
 class SignupIn(LoginIn):
-    password: str = Field(min_length=10, max_length=128)
-    code: str = ""
+    password: str = Field(min_length=1, max_length=128)
 
     @field_validator("email")
     @classmethod

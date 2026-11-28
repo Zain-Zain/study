@@ -70,14 +70,13 @@ runs on cloudflare containers (one container running the backend + the built fro
 cd deploy
 npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put DATABASE_URL
-npx wrangler secret put SIGNUP_CODE
 npx wrangler secret put R2_BUCKET
 npx wrangler secret put R2_ENDPOINT
 npx wrangler secret put R2_ACCESS_KEY_ID
 npx wrangler secret put R2_SECRET_ACCESS_KEY
 ```
 
-each one prompts for the value. `ANTHROPIC_API_KEY` is the only one you can skip (the ai stuff just stays off). `SIGNUP_CODE` is the invite code, anyone who has it can sign up and spend my anthropic credit, so pick something random, at least 16 characters, and only give it to people i trust. if neon's connect dialog gives you the `-pooler` host thats fine, it works as is.
+each one prompts for the value. `ANTHROPIC_API_KEY` is the only one you can skip (the ai stuff just stays off). theres no invite code, anyone can sign up. each account is capped at $0.25/month of ai and the whole app at $5/month, so thats the worst case. if neon's connect dialog gives you the `-pooler` host thats fine, it works as is.
 
 optional, same way (the defaults are $5/month for the whole app, $0.25/month per user and 300 ai calls an hour):
 
@@ -89,7 +88,7 @@ npx wrangler secret put AI_HOURLY_CALL_LIMIT
 
  the container reads these when it starts, so if it was already running, hit the deploy workflow again (or wait out the 30 min sleep)
 
-7. open https://study.zainsajid.dev, sign up with the invite code. the first load is slow (cold start, the container has to boot and run the migrations)
+7. open https://study.zainsajid.dev, sign up. the first load is slow (cold start, the container has to boot and run the migrations)
 
 things to know: theres only ever one container (`max_instances: 1`), it sleeps after 30 min of nothing, and its disk is wiped when it does. the db is on neon and the lecture files get copied to r2 and pulled back when needed, so nothing is lost. the login rate limit is kept in memory so it resets on a restart
 

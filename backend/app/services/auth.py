@@ -1,5 +1,4 @@
 import hashlib
-import hmac
 import secrets
 import time
 from collections import defaultdict, deque
@@ -18,7 +17,7 @@ from app.models import LoginSession, User
 _hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash("not-a-real-password")
 WINDOW_S = 15 * 60
-EMAIL_LIMIT, IP_LIMIT, SIGNUP_LIMIT = 5, 20, 5
+EMAIL_LIMIT, IP_LIMIT = 5, 20
 
 # shortcut: per process, in memory; move to the DB if there's ever more than one instance.
 _failures: dict[str, deque[float]] = defaultdict(deque)
@@ -61,15 +60,7 @@ def start_session(db: Session, user: User, settings: Settings, now: datetime) ->
     return token
 
 
-def signup(db: Session, settings: Settings, email: str, password: str, code: str, ip: str) -> User:
-    if len(_recent(f"s:{ip}")) >= SIGNUP_LIMIT:
-        raise AppError(
-            429, "too_many_attempts", "Too many wrong invite codes. Try again in a few minutes."
-        )
-    expected = settings.signup_code.get_secret_value() if settings.signup_code else ""
-    if not expected or not hmac.compare_digest(code.encode(), expected.encode()):
-        _failures[f"s:{ip}"].append(time.monotonic())
-        raise AppError(403, "bad_signup_code", "That invite code isn't right.")
+def signup(db: Session, settings: Settings, email: str, password: str) -> User:
     if db.scalars(select(User.id).where(User.email == email)).first() is not None:
         raise AppError(409, "email_taken", "That email already has an account.")
     user = User(

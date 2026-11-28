@@ -27,7 +27,6 @@ class Settings(BaseSettings):
     jobs_poll_interval_s: float = 0.5
     log_level: str = "INFO"
     auth_mode: Literal["local", "password"] = "local"
-    signup_code: SecretStr | None = None
     session_days: int = 30
     cookie_secure: bool = True
     static_dir: Path | None = None

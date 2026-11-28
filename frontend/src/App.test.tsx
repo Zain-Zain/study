@@ -13,7 +13,7 @@ const me = { id: 1, email: "a@b.co", auth_mode: "password" };
 
 let loggedIn: boolean;
 let dashboard401: boolean;
-let signupError: string | null;
+let signupBody: unknown;
 
 function renderApp(path: string) {
   return render(
@@ -28,17 +28,20 @@ function renderApp(path: string) {
 beforeEach(() => {
   loggedIn = false;
   dashboard401 = false;
-  signupError = null;
+  signupBody = null;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) => {
+    vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/auth/me") return loggedIn ? json(200, me) : unauth();
       if (url === "/api/auth/login") {
         loggedIn = true;
         return json(200, { id: 1, email: "a@b.co" });
       }
-      if (url === "/api/auth/signup")
-        return json(403, { error: { code: signupError, message: "raw" } });
+      if (url === "/api/auth/signup") {
+        signupBody = JSON.parse(String(init?.body));
+        loggedIn = true;
+        return json(201, { id: 1, email: "a@b.co" });
+      }
       if (url === "/api/auth/logout") {
         loggedIn = false;
         return new Response(null, { status: 204 });
@@ -69,18 +72,18 @@ describe("auth", () => {
     const user = userEvent.setup();
     renderApp("/login?next=//evil.example");
     await logIn(user);
-    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dashboard - very WIP" })).toBeInTheDocument();
   });
 
-  it("shows the invite code message on signup", async () => {
-    signupError = "bad_signup_code";
+  it("signs up with just an email and a short password", async () => {
     const user = userEvent.setup();
     renderApp("/signup");
     await user.type(await screen.findByLabelText("Email"), "a@b.co");
-    await user.type(screen.getByLabelText("Password"), "password123");
-    await user.type(screen.getByLabelText("Invite code"), "nope");
+    await user.type(screen.getByLabelText("Password"), "zain");
+    expect(screen.queryByLabelText("Invite code")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Sign up" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("That invite code isn't right.");
+    expect(await screen.findByRole("heading", { name: "Dashboard - very WIP" })).toBeInTheDocument();
+    expect(signupBody).toEqual({ email: "a@b.co", password: "zain" });
   });
 
   it("signs out", async () => {

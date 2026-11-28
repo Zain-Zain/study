@@ -7,3 +7,11 @@ export function formatUsd(value: string): string {
   if (Number(text) === 0) return "<$0.0001";
   return `$${text.replace(/(\.\d{2}\d*?)0+$/, "$1")}`;
 }
+
+// shortcut: fixed rate, not live; bump it if the pound moves a lot
+export const USD_TO_GBP = 0.75;
+
+/** The API's USD amount shown in pounds. */
+export function formatGbp(usd: string): string {
+  return formatUsd(String(Number(usd) * USD_TO_GBP)).replace("$", "£");
+}

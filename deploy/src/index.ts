@@ -3,7 +3,6 @@ import { Container, getContainer } from "@cloudflare/containers";
 const SECRETS = [
   "ANTHROPIC_API_KEY",
   "DATABASE_URL",
-  "SIGNUP_CODE",
   "R2_BUCKET",
   "R2_ENDPOINT",
   "R2_ACCESS_KEY_ID",
@@ -18,7 +17,6 @@ interface Env {
   APP: DurableObjectNamespace<AppContainer>;
   ANTHROPIC_API_KEY: string;
   DATABASE_URL: string;
-  SIGNUP_CODE: string;
   R2_BUCKET: string;
   R2_ENDPOINT: string;
   R2_ACCESS_KEY_ID: string;
