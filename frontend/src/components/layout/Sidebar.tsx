@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { NavLink } from "react-router";
 import { useMe, useSignOut } from "../../services/auth";
 import { useDashboard } from "../../services/study";
@@ -35,12 +34,6 @@ function DueCount() {
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const me = useMe().data;
   const signOut = useSignOut();
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
-  function toggleTheme() {
-    document.documentElement.classList.toggle("dark", !dark);
-    localStorage.setItem("study:theme", dark ? "light" : "dark");
-    setDark(!dark);
-  }
 
   return (
     <>
@@ -66,24 +59,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               </NavLink>
             </li>
           ))}
-          <li>
-            <button
-              type="button"
-              aria-pressed={dark}
-              onClick={toggleTheme}
-              className={`${row} w-full text-ink-muted hover:bg-ink/[0.04] hover:text-ink`}
-            >
-              Dark mode
-              <span
-                aria-hidden
-                className={`ml-auto flex h-4 w-7 items-center rounded-full p-0.5 transition-colors duration-150 ${dark ? "bg-ink" : "bg-line-strong"}`}
-              >
-                <span
-                  className={`size-3 rounded-full bg-paper transition-transform duration-150 ${dark ? "translate-x-3" : ""}`}
-                />
-              </span>
-            </button>
-          </li>
         </ul>
 
         {me?.auth_mode === "password" ? (

@@ -33,7 +33,7 @@ const rowLink = "underline-offset-3 decoration-line-strong hover:underline";
 const rules = "divide-y divide-line border-y border-line";
 /** Solid ink button for starting a study session. */
 const studyButton =
-  "inline-flex min-h-8 items-center justify-center rounded-sm border border-highlight bg-highlight px-3 text-sm font-medium text-on-highlight transition-colors duration-150 hover:opacity-90";
+  "inline-flex min-h-8 items-center justify-center rounded-sm border border-accent bg-accent px-3 text-sm font-medium text-paper transition-colors duration-150 hover:opacity-90";
 
 function Stats({ d }: { d: Dashboard }) {
   const secondary: [string, string, boolean][] = [
@@ -140,7 +140,7 @@ function Decks({ decks }: { decks: Dashboard["decks"] }) {
                 aria-label={`Study ${deck.name}`}
                 className={`inline-flex min-h-7 items-center rounded-sm border px-3 text-xs font-medium transition-colors duration-150 ${
                   waiting
-                    ? "border-highlight bg-highlight text-on-highlight hover:opacity-90"
+                    ? "border-accent bg-accent text-paper hover:opacity-90"
                     : "border-line text-ink-muted hover:border-line-strong hover:text-ink"
                 }`}
               >

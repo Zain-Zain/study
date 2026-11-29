@@ -1,30 +1,30 @@
 @import "tailwindcss";
 
 /*
-  black and a very dark navy, nothing else. light mode is the same thing
-  flipped: white paper with navy ink. the "highlight" tokens are just the
-  strongest ink, so study actions and the activity grid stay monochrome.
+  dark only, same palette as personal-api (apple's dark colours): true black
+  page, #1C1C1E surfaces, white text, grey secondary text and one blue that
+  marks what needs you (what's due, the streak, the activity grid, focus).
 */
 @theme {
-  --color-sidebar: #F3F5F9;
-  --color-paper: #FFFFFF;
-  --color-paper-2: #F5F7FB;
-  --color-surface: #FFFFFF;
-  --color-hover: #EEF1F7;
-  --color-line: #E3E7EF;
-  --color-line-strong: #CDD3DF;
-  --color-ink: #0A1226;
-  --color-ink-muted: #4F5A70;
-  --color-ink-faint: #5F6A80;
-  --color-accent: #0A1226;
-  --color-accent-hover: #1C2A48;
-  --color-highlight: #0A1226;
-  --color-highlight-ink: #0A1226;
+  --color-sidebar: #000000;
+  --color-paper: #000000;
+  --color-paper-2: #1C1C1E;
+  --color-surface: #1C1C1E;
+  --color-hover: #242426;
+  --color-line: #38383A;
+  --color-line-strong: #48484A;
+  --color-ink: #FFFFFF;
+  --color-ink-muted: #8E8E93;
+  --color-ink-faint: #8E8E93;
+  --color-accent: #FFFFFF;
+  --color-accent-hover: #E5E5EA;
+  --color-highlight: #0A84FF;
+  --color-highlight-ink: #0A84FF;
   --color-on-highlight: #FFFFFF;
-  --color-cell: #EDF0F6;
-  --color-danger: #B3402A;
-  --color-ok: #3F7A35;
-  --color-warn: #8A6410;
+  --color-cell: #2C2C2E;
+  --color-danger: #E5383B;
+  --color-ok: #30D158;
+  --color-warn: #FFA500;
 
   --font-sans: "Google Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Google Sans", ui-sans-serif, system-ui, sans-serif;
@@ -38,32 +38,8 @@
   --radius-xl: 12px;
 
   --tracking-tight: -0.02em;
-  --shadow-xs: 0 1px 1px rgb(10 18 38 / 0.05);
+  --shadow-xs: 0 1px 0 rgb(255 255 255 / 0.03) inset;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.dark {
-  color-scheme: dark;
-  --color-sidebar: #000000;
-  --color-paper: #03050A;
-  --color-paper-2: #070B15;
-  --color-surface: #0A101D;
-  --color-hover: #101828;
-  --color-line: #161F32;
-  --color-line-strong: #24314B;
-  --color-ink: #E8ECF4;
-  --color-ink-muted: #9AA3B5;
-  --color-ink-faint: #808A9E;
-  --color-accent: #E8ECF4;
-  --color-accent-hover: #FFFFFF;
-  --color-highlight: #E8ECF4;
-  --color-highlight-ink: #E8ECF4;
-  --color-on-highlight: #03050A;
-  --color-cell: #0E1628;
-  --color-danger: #F09A8A;
-  --color-ok: #9CC79A;
-  --color-warn: #D9BC7A;
-  --shadow-xs: 0 1px 0 rgb(220 230 255 / 0.03) inset;
 }
 
 /* sections of a page fade and rise in once, one after another */
@@ -80,6 +56,7 @@
 
 @layer base {
   html {
+    color-scheme: dark;
     font-size: 15px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -103,7 +80,7 @@
     background: color-mix(in srgb, var(--color-highlight) 25%, transparent);
   }
   :focus-visible {
-    outline: 2px solid var(--color-ink-muted);
+    outline: 2px solid var(--color-highlight);
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
