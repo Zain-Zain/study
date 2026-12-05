@@ -7,6 +7,6 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-paper border-danger hover:opacity-90",
 };
 
-/** Button styling, also used on router links that act like buttons. */
+// also used for links that look like buttons
 export const buttonClass = (variant: Variant = "secondary") =>
   `inline-flex min-h-8 items-center justify-center gap-1.5 rounded-sm border px-3 text-sm font-medium whitespace-nowrap transition-colors duration-150 disabled:pointer-events-none disabled:opacity-45 ${variants[variant]}`;

@@ -1,6 +1,6 @@
 import { formatUsd } from "../../lib/money";
 
-/** True when the worst case would not fit in what's left this month. Starting a job checks the worst case. */
+// starting a job checks the worst case, so compare that
 export const overBudget = (worstCaseUsd: string, remainingUsd: string) => Number(worstCaseUsd) > Number(remainingUsd);
 
 export function tooBigMessage(worstCaseUsd: string, remainingUsd: string) {

@@ -361,7 +361,7 @@ def _insert_cards(
 
 
 def shuffle_options(stem: str, options: list[str], correct_index: int) -> tuple[list[str], int]:
-    """Shuffle the same way for the same stem, so the answer is not always in one place."""
+    # same shuffle for the same stem so the answer isn't always in the same spot
     rng = random.Random(int(hashlib.sha256(stem.encode()).hexdigest(), 16))
     order = list(range(len(options)))
     rng.shuffle(order)
@@ -435,7 +435,7 @@ def generate_material(
     sections: list[dict] = []
 
     if kind == "quiz":
-        # A stopped run that is resumed starts the quiz again; the cache makes that free.
+        # resuming a stopped run starts the quiz again, cache makes it free
         old = (job.payload or {}).get("result") or {}
         if old.get("quiz_id") is not None:
             db.execute(delete(Quiz).where(Quiz.id == old["quiz_id"]))

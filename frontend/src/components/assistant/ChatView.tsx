@@ -74,7 +74,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
         else if (event === "delta") state.answer += d.text as string;
         else if (event === "error") throw new ApiError(200, d.code as string, d.message as string);
         else if (event === "done") {
-          // The stored text is the source of truth, so refetch it before dropping the stream.
+          // stored text is the source of truth, refetch before dropping the stream
           await client.invalidateQueries({ queryKey: ["conversation", id] });
           setAnnounce(state.answer.replace(/\s*\[S\d+\]/g, ""));
           break;
@@ -84,7 +84,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(e);
-      if (!started) setText(question); // the ask failed before any answer: keep what they typed
+      if (!started) setText(question); // failed before any answer, keep what they typed
       if (id !== undefined) void client.invalidateQueries({ queryKey: ["conversation", id] });
     }
     setPending(null);
@@ -92,7 +92,7 @@ export function ChatView({ conversationId }: { conversationId: number | undefine
   }
 
   const shown = pending && pending.conversationId === conversationId ? pending : null;
-  // While streaming, hide the refetched copy of the answer so it does not show twice.
+  // hide the refetched answer while streaming so it doesn't show twice
   const messages = (detail.data?.messages ?? []).slice(0, shown ? shown.base : undefined);
   const ready = ai.data?.configured === true;
 

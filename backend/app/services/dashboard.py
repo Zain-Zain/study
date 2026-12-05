@@ -24,7 +24,7 @@ RECENT_QUIZZES = 5
 def _review_days(
     db: Session, user: User, now: datetime, tz: ZoneInfo
 ) -> tuple[dict[date, int], int, int]:
-    """Reviews per local day over the lookback, plus 30-day totals (all, rating >= 3)."""
+    # reviews per local day, plus 30 day totals (all, rating >= 3)
     today = now.astimezone(tz).date()
     first = today - timedelta(days=STREAK_LOOKBACK_DAYS - 1)
     start, _ = local_day_bounds(datetime(first.year, first.month, first.day, 12, tzinfo=tz), tz)
@@ -46,7 +46,6 @@ def _review_days(
 
 
 def _quiz_days(db: Session, user: User, now: datetime, tz: ZoneInfo) -> dict[date, int]:
-    """Quiz questions answered per local day over the activity window."""
     today = now.astimezone(tz).date()
     first = today - timedelta(days=ACTIVITY_DAYS - 1)
     start, _ = local_day_bounds(datetime(first.year, first.month, first.day, 12, tzinfo=tz), tz)
@@ -73,7 +72,7 @@ def _streak(per_day: dict[date, int], today: date) -> int:
 def _deck_rows(
     db: Session, user: User, now: datetime, tz: ZoneInfo, allowed_new: int
 ) -> list[DashboardDeck]:
-    """Per-deck counts from three grouped queries, however many decks there are."""
+    # 3 grouped queries however many decks there are
     due = {
         deck_id: n
         for deck_id, n in db.execute(

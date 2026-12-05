@@ -1,10 +1,6 @@
 @import "tailwindcss";
 
-/*
-  dark only, same palette as personal-api (apple's dark colours): true black
-  page, #1C1C1E surfaces, white text, grey secondary text and one blue that
-  marks what needs you (what's due, the streak, the activity grid, focus).
-*/
+/* dark only, same colours as personal-api. blue = stuff that needs you (due, streak, grid, focus) */
 @theme {
   --color-sidebar: #000000;
   --color-paper: #000000;
@@ -42,7 +38,7 @@
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-/* sections of a page fade and rise in once, one after another */
+/* fade in sections one after another */
 @keyframes rise {
   from {
     opacity: 0;
@@ -93,7 +89,7 @@
   }
 }
 
-/* text inputs, selects and textareas all share one look */
+/* inputs */
 @utility field {
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-line);
@@ -132,7 +128,7 @@
   }
 }
 
-/* bordered container for lists, tables and grouped content */
+/* bordered box */
 @utility panel {
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-line);
@@ -140,7 +136,7 @@
   box-shadow: var(--shadow-xs);
 }
 
-/* heading for a section inside a page */
+/* section heading */
 @utility section-title {
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);

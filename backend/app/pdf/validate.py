@@ -8,7 +8,7 @@ from app.pdf._pdfium import PDFIUM_LOCK
 
 
 def inspect_pdf(path: Path, max_pages: int) -> int:
-    """Return the page count, or raise AppError if the file can't be accepted."""
+    # page count, or AppError if we can't take the file
     with path.open("rb") as f:
         head = f.read(1024)
     if b"%PDF-" not in head:

@@ -1,4 +1,4 @@
-"""Lecture folders mirrored to R2. Local disk is a cache; everything is a no-op without r2_bucket."""
+"""mirrors lecture folders to r2. local disk is just a cache, does nothing without r2_bucket"""
 
 import os
 import shutil

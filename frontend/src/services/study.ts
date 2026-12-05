@@ -11,7 +11,7 @@ export function useDashboard() {
   });
 }
 
-/** The queue is a snapshot: it is fetched on mount and never refetched behind the session's back. */
+// snapshot, fetched on mount and never refetched during a session
 export function useStudyQueue(deckId?: number, options: { enabled?: boolean } = {}) {
   const tz = browserTimeZone();
   return useQuery({

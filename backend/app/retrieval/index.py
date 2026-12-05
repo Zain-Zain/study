@@ -10,11 +10,11 @@ from app.retrieval.embed import embed
 
 MAX_CHARS = 1500
 _lock = threading.Lock()
-_attempted: set[int] = set()  # shortcut: per-process memory, a restart retries
+_attempted: set[int] = set()  # in memory only, a restart retries
 
 
 def chunk_text(text: str) -> list[str]:
-    """Split on blank lines, pack paragraphs up to MAX_CHARS, hard-split anything longer."""
+    # split on blank lines, pack up to MAX_CHARS, hard split anything longer
     pieces: list[str] = []
     current = ""
     for para in (p.strip() for p in re.split(r"\n\s*\n", text)):
@@ -46,7 +46,7 @@ def reindex_lecture(db: Session, lecture_id: int) -> int:
             for slide in slides:
                 for position, piece in enumerate(chunk_text(slide_generation_text(slide))):
                     rows.append((slide.number, position, piece))
-        # Embed before touching the table so the SQLite write lock is held only briefly.
+        # embed first so the sqlite write lock is only held briefly
         vectors = embed([text for _, _, text in rows])
         db.execute(delete(Chunk).where(Chunk.lecture_id == lecture_id))
         if lecture is not None:
@@ -62,7 +62,7 @@ def reindex_lecture(db: Session, lecture_id: int) -> int:
 
 
 def ensure_indexed(db: Session, user: User) -> None:
-    """Backfill: lectures that finished before indexing existed have no chunks yet."""
+    # backfill for lectures processed before indexing existed
     has_chunks = select(Chunk.lecture_id).where(Chunk.user_id == user.id)
     ids = db.scalars(
         select(Lecture.id).where(
@@ -70,7 +70,7 @@ def ensure_indexed(db: Session, user: User) -> None:
         )
     ).all()
     for lecture_id in ids:
-        if lecture_id in _attempted:  # already tried this process (maybe 0 chunks): don't redo per ask
+        if lecture_id in _attempted:  # already tried in this process (maybe 0 chunks), don't redo it every ask
             continue
         reindex_lecture(db, lecture_id)
         _attempted.add(lecture_id)

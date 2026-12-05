@@ -18,7 +18,7 @@ class RenderResult:
 
 
 def _render_page(document: pdfium.PdfDocument, index: int):
-    """Render one page to an independent PIL image; every pdfium object is closed on return."""
+    # every pdfium object is closed before returning
     with PDFIUM_LOCK:
         page = document[index]
         try:
@@ -33,10 +33,7 @@ def _render_page(document: pdfium.PdfDocument, index: int):
 
 
 def render_pages(path: Path, out_dir: Path) -> Iterator[RenderResult]:
-    """Write ``{n:03d}.png`` and ``{n:03d}-thumb.png`` per page; one bad page doesn't stop the rest.
-
-    pdfium is only touched while holding PDFIUM_LOCK; PNG encoding and file writes happen outside it.
-    """
+    # one bad page doesn't stop the rest. PDFIUM_LOCK is only held for pdfium calls, not png/file writes
     with PDFIUM_LOCK:
         document = pdfium.PdfDocument(path)
         count = len(document)

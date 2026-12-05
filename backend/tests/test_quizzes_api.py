@@ -34,7 +34,7 @@ def quiz(api):
 
 
 def correct_of(api, question_id: int) -> int:
-    """The stored correct index; options are shuffled when saved, so read it back."""
+    # options get shuffled on save so read the stored index back
     with api.app.state.session_factory() as db:
         return db.get(QuizQuestion, question_id).correct_index
 

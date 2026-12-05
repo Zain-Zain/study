@@ -10,7 +10,7 @@ import { ApiError } from "../services/api";
 import { useAnswer, useQuiz } from "../services/quizzes";
 import type { AnswerResult } from "../types/api";
 
-/** Text fields keep their keys. Radios and buttons don't, since 1-4 and Enter are how you answer. */
+// text fields keep their keys, radios/buttons don't since 1-4 and enter answer
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target.tagName === "TEXTAREA" || target.tagName === "SELECT") return true;
@@ -97,14 +97,14 @@ export default function QuizTakePage() {
       const n = Number(e.key) - 1;
       if (n < question.options.length) setChosen(n);
     } else if (e.key === "Enter") {
-      // A focused button or link already does its own thing on Enter.
+      // focused buttons/links already handle enter
       if (e.target instanceof HTMLElement && ["BUTTON", "A"].includes(e.target.tagName)) return;
       e.preventDefault();
       if (result) next();
       else check();
     }
   };
-  // Re-subscribed every render so the handler always sees the current question.
+  // resubscribed every render so it sees the current question
   useEffect(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -42,11 +42,11 @@ export async function toApiError(response: Response): Promise<ApiError> {
 }
 
 let onUnauthorized: () => void = () => {};
-/** App registers what a mid-session 401 does (clear cache, go to /login). */
+// App sets what a 401 does mid session (clear cache, go to /login)
 export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }
-// Login, signup and me answer 401 as part of normal flow.
+// login, signup and me return 401 normally
 function unauthorized(path: string, response: Response) {
   if (response.status === 401 && !path.startsWith("/auth/")) onUnauthorized();
 }
@@ -56,7 +56,7 @@ export interface StreamEvent {
   data: unknown;
 }
 
-/** POSTs JSON and yields server-sent events as they arrive. */
+// POST json, yield sse events as they come in
 export async function* apiStream(path: string, body: unknown, signal?: AbortSignal): AsyncGenerator<StreamEvent> {
   let response: Response;
   try {

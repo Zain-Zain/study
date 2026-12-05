@@ -1,4 +1,4 @@
-"""reportlab builders for small lecture-style PDFs used in tests."""
+"""reportlab helpers to make small lecture pdfs for tests"""
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -12,7 +12,7 @@ from reportlab.pdfgen.canvas import Canvas
 LANDSCAPE = (960, 540)
 PORTRAIT = (540, 960)
 
-# The standard Helvetica font can't round-trip the bullet glyph; Vera (bundled with reportlab) can.
+# helvetica can't do the bullet glyph, vera (comes with reportlab) can
 pdfmetrics.registerFont(TTFont("Vera", "Vera.ttf"))
 
 PageBuilder = Callable[[Canvas], None]
@@ -52,7 +52,7 @@ def text_page(title: str, bullets: Sequence[Bullet]) -> PageBuilder:
 
 
 def wrapped_bullet_page(title: str, first: str, second: str) -> PageBuilder:
-    """One bullet whose text wraps onto a second line indented under the text."""
+    # one bullet that wraps onto a second line
 
     def build(c: Canvas) -> None:
         _title(c, title)
@@ -65,7 +65,7 @@ def wrapped_bullet_page(title: str, first: str, second: str) -> PageBuilder:
 
 
 def numbered_page(title: str, items: Sequence[tuple[str, str | None]]) -> PageBuilder:
-    """Numbered steps; an item's second element is a wrapped line indented under its text."""
+    # numbered steps, second element is a wrapped line
 
     def build(c: Canvas) -> None:
         _title(c, title)
@@ -141,7 +141,7 @@ def portrait_page() -> PageBuilder:
 
 
 def bullet_above_title_page(title: str, bullet: str) -> PageBuilder:
-    """A bullet at the top of the page set larger than the title below it."""
+    # bullet at the top bigger than the title under it
 
     def build(c: Canvas) -> None:
         c.setFont("Vera", 44)
@@ -156,7 +156,7 @@ def bullet_above_title_page(title: str, bullet: str) -> PageBuilder:
 
 
 def sparse_grid_page(paragraph: Sequence[str]) -> PageBuilder:
-    """A drawn 2x2 grid with one filled cell, over which a paragraph is written."""
+    # 2x2 grid with one filled cell and a paragraph on top
 
     def build(c: Canvas) -> None:
         c.setFont("Helvetica", 20)
@@ -174,7 +174,7 @@ def sparse_grid_page(paragraph: Sequence[str]) -> PageBuilder:
 
 
 def title_with_bullets_page(title: str, bullets: Sequence[str]) -> PageBuilder:
-    """A title and its bullets set tightly enough that pdfminer groups them into one text box."""
+    # title + bullets tight enough that pdfminer makes them one box
 
     def build(c: Canvas) -> None:
         c.setFont("Helvetica-Bold", 40)
@@ -190,7 +190,7 @@ def title_with_bullets_page(title: str, bullets: Sequence[str]) -> PageBuilder:
 
 
 def slide_number_page(title: str, bullets: Sequence[str], number: str) -> PageBuilder:
-    """A normal slide with a bare slide number in the bottom-right corner."""
+    # normal slide with a slide number bottom right
 
     def build(c: Canvas) -> None:
         text_page(title, bullets)(c)
@@ -201,7 +201,7 @@ def slide_number_page(title: str, bullets: Sequence[str], number: str) -> PageBu
 
 
 def flat_text_page(lines: Sequence[str]) -> PageBuilder:
-    """Same-size text only, with the first line slightly larger than the rest (under the 1.15x ratio)."""
+    # same size text, first line slightly bigger (under the 1.15x ratio)
 
     def build(c: Canvas) -> None:
         y = LANDSCAPE[1] - 80

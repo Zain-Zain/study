@@ -25,7 +25,7 @@ class Base(DeclarativeBase):
 
 
 class UTCDateTime(TypeDecorator):
-    """Timezone-aware UTC datetimes; SQLite drops tzinfo, so restore it on read."""
+    # sqlite drops tzinfo so put utc back on read
 
     impl = DateTime(timezone=True)
     cache_ok = True

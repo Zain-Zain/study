@@ -10,8 +10,7 @@ OVERHEAD_BYTES = 1024 * 1024  # multipart framing and the optional title field
 
 
 class UploadSizeLimitMiddleware:
-    """Reject an oversized upload before the body is parsed, or as soon as the streamed
-    body passes the limit when no Content-Length was sent."""
+    # reject big uploads before parsing, or once the stream goes over if there's no content-length
 
     def __init__(self, app: ASGIApp, max_upload_bytes: int) -> None:
         self.app = app

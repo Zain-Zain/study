@@ -2,7 +2,6 @@ from decimal import Decimal
 
 
 class AiError(Exception):
-    """An AI failure that maps to the standard error shape."""
 
     def __init__(self, code: str, status: int, message: str):
         super().__init__(message)
@@ -31,7 +30,7 @@ class AiAuthFailed(AiError):
 
 
 def _usd(amount: Decimal) -> str:
-    # Sub-cent amounts would all read as $0.00, so show a few more places for those.
+    # anything under a cent would show as $0.00 so show more decimals
     return f"${amount:.4f}" if 0 < amount < Decimal("0.01") else f"${amount:.2f}"
 
 

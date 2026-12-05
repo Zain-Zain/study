@@ -11,7 +11,7 @@ export interface Me {
 
 export const ME_KEY = ["me"] as const;
 
-/** The signed-in user, or null when the server says 401. */
+// null on 401
 export function useMe() {
   return useQuery({
     queryKey: ME_KEY,
@@ -28,7 +28,7 @@ export function useMe() {
   });
 }
 
-/** Set on login/signup so the heads-up popup shows until answered. */
+// set on login/signup so the popup shows until answered
 export const WELCOME_KEY = "study:welcome";
 
 export function useAuthSubmit(mode: "login" | "signup") {
@@ -69,7 +69,7 @@ export function authMessage(error: unknown): string | null {
   return fieldMessage(error);
 }
 
-/** Only same-site paths: "/x" yes, "//evil" and "/\evil" no. */
+// same site paths only: "/x" ok, "//evil" and "/\evil" not
 export function safeNext(next: string | null): string {
   return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
 }

@@ -12,7 +12,7 @@ def text_for(n: int) -> str:
 
 
 def seed_generation_lecture(factory, settings, slides: int = 3, *, empty: bool = False) -> int:
-    """A ready lecture with `slides` plain slides, each with its own searchable text."""
+    # ready lecture with `slides` plain slides, each with its own text
     lecture_id = seed_ready_lecture(factory, settings, flagged=0, plain=slides)
     with factory() as db:
         for slide in db.scalars(select(Slide).where(Slide.lecture_id == lecture_id)):

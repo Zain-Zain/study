@@ -152,7 +152,7 @@ def test_reading_job_below_cap_is_requeued(factory, settings):
 
 
 def test_vanish_integrity_error_path(factory, settings, tmp_path, monkeypatch):
-    """The lecture disappears between two slide commits, so the next insert hits the FK."""
+    # lecture disappears between two slide commits so the next insert hits the fk
     from sqlalchemy import select
 
     from app.models import Slide
@@ -184,7 +184,7 @@ def test_vanish_integrity_error_path(factory, settings, tmp_path, monkeypatch):
 
 
 def test_stop_checked_before_vanish(factory, settings, tmp_path):
-    """Stop and delete on the same page: the stop wins, the handler asks to be requeued."""
+    # stop and delete on the same page: stop wins, handler asks to be requeued
     import pytest
 
     from app.jobs.errors import JobStopped

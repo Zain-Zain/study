@@ -1,5 +1,5 @@
 import threading
 
-# PDFium is not thread-safe, even across separate documents (pypdfium2 docs, "Incompatibility
-# with Threading"). Every pdfium call in the app, from any thread, holds this lock.
+# pdfium isn't thread safe even across different documents (see pypdfium2 docs)
+# so every pdfium call holds this lock
 PDFIUM_LOCK = threading.Lock()

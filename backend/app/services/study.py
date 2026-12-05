@@ -23,7 +23,7 @@ UNDO_WINDOW = timedelta(minutes=10)
 def due_cards_query(
     user: User, now: datetime, tz: ZoneInfo, deck_id: int | None = None
 ) -> Select:
-    """Approved cards due by the end of the user's local today, oldest due first."""
+    # approved cards due by the end of local today, oldest first
     _, end = local_day_bounds(now, tz)
     query = select(Card).where(
         Card.user_id == user.id,
@@ -37,7 +37,7 @@ def due_cards_query(
 
 
 def new_cards_query(user: User, deck_id: int | None = None) -> Select:
-    """Approved cards never reviewed, oldest first. The daily cap is applied by the caller."""
+    # daily cap is applied by the caller
     query = select(Card).where(
         Card.user_id == user.id, Card.status == "approved", Card.due_at.is_(None)
     )
@@ -47,7 +47,7 @@ def new_cards_query(user: User, deck_id: int | None = None) -> Select:
 
 
 def new_done_today(db: Session, user: User, now: datetime, tz: ZoneInfo) -> int:
-    """Cards whose first-ever review happened in the user's local day."""
+    # cards first reviewed today (local)
     start, end = local_day_bounds(now, tz)
     return db.scalar(
         select(func.count(Review.id)).where(
@@ -69,7 +69,7 @@ def _count(db: Session, query: Select) -> int:
 
 
 def _fetch(db: Session, query: Select, is_new: bool) -> list[StudyCardOut]:
-    """Run a card query with deck name and lecture title joined in, in one round trip."""
+    # joins deck name + lecture title in one query
     rows = db.execute(
         query.join(Deck, Deck.id == Card.deck_id)
         .outerjoin(Lecture, Lecture.id == Card.lecture_id)

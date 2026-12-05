@@ -208,7 +208,7 @@ def test_start_refused_on_worst_case_of_uncached_groups(factory, keyed):
     assert exc.value.code == "budget_reached"
     assert count(factory, Job) == 0
 
-    # Cached groups cost nothing, so with every group cached the same budget is enough.
+    # cached groups are free so the same budget is enough
     keyed.app_monthly_budget_usd = float(worst) * 1.1
     start_cards(factory, keyed, service, lecture_id, deck_id)
     run_pending_jobs(factory, keyed)

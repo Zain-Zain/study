@@ -11,10 +11,10 @@ export default function StudyPage() {
   const [params] = useSearchParams();
   const dashboard = useDashboard();
   const [deck, setDeck] = useState(params.get("deck") ?? "all");
-  // The id is frozen at "Start studying", so changing the select mid-session does nothing.
+  // frozen at "Start studying" so changing the select mid session does nothing
   const [started, setStarted] = useState<{ deckId?: number } | null>(null);
 
-  // A running session must survive a failed background refetch of the dashboard.
+  // a running session has to survive a failed dashboard refetch
   if (started) {
     return (
       <>

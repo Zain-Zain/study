@@ -11,7 +11,7 @@ import { useReview, useStudyQueue, useUndoReview } from "../../services/study";
 import type { StudyQueue } from "../../types/api";
 import { RatingBar } from "./RatingBar";
 
-/** Text fields keep their keys; buttons and links don't. */
+// text fields keep their keys, buttons and links don't
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target.tagName === "TEXTAREA" || target.tagName === "SELECT") return true;
@@ -26,7 +26,7 @@ export function StudySession({ deckId }: { deckId?: number }) {
   const queue = useStudyQueue(deckId);
   if (queue.isError) return <ErrorNotice error={queue.error} />;
   if (queue.isPending || queue.isFetching) return <Spinner label="Loading cards" />;
-  // Keyed on the fetch time so "Study more" starts a clean run on the fresh snapshot.
+  // keyed on fetch time so "Study more" starts fresh
   return <Run key={queue.dataUpdatedAt} queue={queue.data} onMore={() => void queue.refetch()} />;
 }
 
@@ -43,7 +43,7 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
   const summary = useRef<HTMLDivElement>(null);
   const shownAt = useRef(0);
   const busy = useRef(false);
-  // The index being rated: busy clears before the re-render, so this blocks a second POST for the same card.
+  // busy clears before the rerender, this stops a second POST for the same card
   const rated = useRef(-1);
 
   const cards = queue.cards;
@@ -63,7 +63,7 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
     if (!card || revealed) return;
     setRevealed(true);
     setNotice("Answer shown.");
-    // The button unmounts; keep focus on the card.
+    // button unmounts, keep focus on the card
     front.current?.focus();
   }
 
@@ -85,12 +85,12 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
         onError: (err) => {
           setError(err);
           rated.current = -1;
-          // A card that is gone or not approved can't be rated; skip it.
+          // card is gone or not approved, skip it
           if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
             setRevealed(false);
             setIndex(index + 1);
           }
-          // The mouse-clicked rating button may have lost focus; the effects refocus on skip.
+          // clicked button might have lost focus
           (front.current ?? summary.current)?.focus();
         },
         onSettled: () => {
@@ -117,7 +117,7 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
       onError: (err) => {
         setError(err);
         if (err instanceof ApiError && (err.status === 404 || err.status === 409)) setLast(null);
-        // The Undo button may unmount; keep focus in the session.
+        // undo button might unmount, keep focus in the session
         (front.current ?? summary.current)?.focus();
       },
       onSettled: () => {
@@ -132,13 +132,13 @@ function Run({ queue, onMore }: { queue: StudyQueue; onMore: () => void }) {
     if (e.key === "u") undoLast();
     else if (!card) return;
     else if (e.key === " ") {
-      // A focused button already activates itself on Space.
+      // focused buttons already handle space
       if (e.target instanceof HTMLElement && ["BUTTON", "A"].includes(e.target.tagName)) return;
       e.preventDefault();
       reveal();
     } else if (/^[0-5]$/.test(e.key)) rate(Number(e.key));
   };
-  // Re-subscribed every render so the handler always sees the current card.
+  // resubscribed every render so it sees the current card
   useEffect(() => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

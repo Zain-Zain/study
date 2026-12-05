@@ -1,4 +1,4 @@
-"""Shared failure text for jobs; kept import-free so both the queue and handlers can use it."""
+"""shared job error text. no imports so the queue and the handlers can both use it"""
 
 READ_ERROR = "We couldn't read this PDF. Try uploading it again."
 
@@ -8,4 +8,5 @@ def error_text(exc: BaseException) -> str:
 
 
 class JobStopped(Exception):
-    """Raised by a handler that stopped early because the worker is shutting down."""
+    # handler stopped early because the worker is shutting down
+    pass

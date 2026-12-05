@@ -29,7 +29,7 @@ def get_ai(request: Request) -> AnthropicService:
 
 
 def get_now() -> datetime:
-    """The current UTC time; tests override this to move the clock."""
+    # tests override this to move the clock
     return utcnow()
 
 
@@ -38,7 +38,7 @@ def get_current_user(
     db: Session = Depends(get_db),  # noqa: B008
     now: datetime = Depends(get_now),  # noqa: B008
 ) -> User:
-    """The local user in local mode, otherwise whoever the session cookie belongs to."""
+    # local user in local mode, otherwise whoever the session cookie belongs to
     if request.app.state.settings.auth_mode == "local":
         user_id = request.app.state.local_user_id
         return db.scalars(select(User).where(User.id == user_id)).one()

@@ -5,7 +5,6 @@ from app.core.errors import AppError
 
 
 def resolve_tz(name: str | None) -> ZoneInfo:
-    """The browser's zone, or UTC when none was sent."""
     if not name:
         return ZoneInfo("UTC")
     try:
@@ -20,7 +19,7 @@ def resolve_tz(name: str | None) -> ZoneInfo:
 
 
 def local_day_bounds(now: datetime, tz: ZoneInfo) -> tuple[datetime, datetime]:
-    """UTC start (inclusive) and end (exclusive) of the local day containing `now`."""
+    # utc [start, end) of the local day containing now
     local = now.astimezone(tz)
     start = datetime(local.year, local.month, local.day, tzinfo=tz)
     end_date = (start.replace(tzinfo=None) + timedelta(days=1)).date()

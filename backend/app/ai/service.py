@@ -35,18 +35,15 @@ T = TypeVar("T", bound=BaseModel)
 
 
 def _has_pending_writes(db: Session) -> bool:
-    """True if `db` holds writes that are not committed yet.
-
-    SQLite allows one writer, so the usage row (written in its own session) would
-    block on them. Checked directly instead of by listening for flush/commit events,
-    which a savepoint rollback or a close() without commit can leave out of step.
-    """
+    # sqlite only allows one writer so the usage row (own session) would block on these.
+    # checked directly because flush/commit events get out of sync after a savepoint
+    # rollback or close() without commit
     if db.new or db.dirty or db.deleted:
         return True
     if not db.in_transaction():
-        return False  # no connection bound yet: don't open one just to look
+        return False  # no connection yet, don't open one just to check
     conn = db.connection()
-    if conn.dialect.name == "postgresql":  # reads open a transaction too; ask whether it wrote
+    if conn.dialect.name == "postgresql":  # reads open a transaction too so check if it actually wrote
         return bool(conn.exec_driver_sql("SELECT pg_current_xact_id_if_assigned() IS NOT NULL").scalar())
     raw = conn.connection.dbapi_connection
     return bool(getattr(raw, "in_transaction", False))
@@ -58,7 +55,7 @@ def _is_fk_error(exc: IntegrityError) -> bool:
 
 
 class AnthropicService:
-    """The single door to Claude: budget checks, usage recording and typed errors."""
+    # every claude call goes through here: budget checks, usage recording, typed errors
 
     def __init__(
         self,
@@ -94,7 +91,6 @@ class AnthropicService:
             return self._client
 
     def close(self) -> None:
-        """Close the client if one was ever built (called from the app lifespan)."""
         with self._client_lock:
             client, self._client = self._client, None
         if client is not None:
@@ -103,9 +99,8 @@ class AnthropicService:
     def _record(self, *, user, lecture_id, operation, usage, latency_ms, status,
                 error_code=None, request_id=None, cost_override: Decimal | None = None,
                 cost_estimated: bool = False) -> None:
-        # Own short session, committed at once: it is the money record and must
-        # survive a rollback of the caller's transaction. The cost is logged first
-        # so it survives even if the write fails.
+        # own session, committed straight away. it's the money record so it has to survive
+        # the caller rolling back. cost gets logged first in case the write fails
         figures = usage_figures(self._settings.anthropic_model, usage)
         if cost_override is not None:
             figures["cost_usd"] = cost_override
@@ -118,8 +113,7 @@ class AnthropicService:
             request_id,
         )
         log.info(line)
-        # The lecture may have been deleted while the call was in flight; the money
-        # record must survive that, so fall back to a row without a lecture.
+        # lecture might have been deleted mid call, still need the money record so fall back to no lecture
         for target in (lecture_id, None) if lecture_id is not None else (None,):
             try:
                 with self._session_factory() as session:
@@ -140,8 +134,7 @@ class AnthropicService:
                     session.commit()
                 return
             except IntegrityError as exc:
-                # Only a vanished lecture (FK failure) is worth a retry without it;
-                # anything else would fail the same way again.
+                # only retry for a deleted lecture (fk error), anything else would just fail again
                 if target is None or not _is_fk_error(exc):
                     log.error("ai usage NOT recorded (IntegrityError): %s", line)
                     raise AiUnavailable() from None
@@ -188,12 +181,8 @@ class AnthropicService:
         timeout_s: float | None = None,
         cache_prefix: bool = False,
     ) -> T:
-        """Call Claude and return the validated output.
-
-        Precondition: `db` has no uncommitted writes (commit your own work first).
-        The usage row is committed in a separate session, and SQLite allows only one
-        writer, so pending writes would make that commit fail.
-        """
+        # commit your own writes first. usage gets committed in a separate session and
+        # sqlite only allows one writer
         settings = self._settings
         self._preflight(db, user, estimated_input_tokens, max_tokens, cache_prefix)
 
@@ -203,9 +192,8 @@ class AnthropicService:
         def elapsed_ms() -> int:
             return int((time.monotonic() - started) * 1000)
 
-        # messages.create + our own validation, not messages.parse: parse raises on
-        # truncated or invalid JSON and drops the response, and with it the usage
-        # that was billed. The schema is the SDK's own transform, as parse sends it.
+        # create + own validation instead of messages.parse, because parse throws on bad/truncated
+        # json and you lose the usage that was billed. schema uses the sdk's transform like parse does
         try:
             client = self._get_client()
             if timeout_s is not None:
@@ -225,8 +213,8 @@ class AnthropicService:
             )
         except anthropic.AnthropicError as exc:
             mapped = self._map_error(exc)
-            # A timeout or dropped connection may still have been billed, so book the
-            # worst case rather than nothing; other errors never reached the model.
+            # timeouts/dropped connections might still be billed so book the worst case.
+            # other errors never reached the model
             estimated = isinstance(exc, anthropic.APIConnectionError)
             self._record(**ctx, usage=None, latency_ms=elapsed_ms(), status="error",
                          error_code=mapped.code,
@@ -276,12 +264,8 @@ class AnthropicService:
         estimated_input_tokens: int,
         timeout_s: float | None = None,
     ) -> Iterator[str]:
-        """Check the preconditions now, then return an iterator of text deltas.
-
-        The checks run before the first byte so callers can still answer with a plain
-        error. Usage is booked once when the stream ends or fails; a refusal raises
-        AiRefused after its text was yielded.
-        """
+        # checks run before the first byte so callers can still return a normal error.
+        # usage is booked once when the stream ends or fails
         self._preflight(db, user, estimated_input_tokens, max_tokens)
         return self._stream(
             user, operation, lecture_id, system, messages, max_tokens, effort,
@@ -295,14 +279,14 @@ class AnthropicService:
         started = time.monotonic()
 
         def fail(code: str, request_id=None) -> None:
-            # Dropped connection or closed stream: tokens may be billed, so book the worst case.
+            # dropped connection or closed stream, might be billed so book the worst case
             self._record(**ctx, usage=None, latency_ms=int((time.monotonic() - started) * 1000),
                          status="error", error_code=code, request_id=request_id,
                          cost_override=pricing.estimate_usd(
                              settings.anthropic_model, estimated_input_tokens, max_tokens),
                          cost_estimated=True)
 
-        delivered = False  # once text reached the caller, tokens were billed: book the worst case
+        delivered = False  # once text got to the caller it's billed, book the worst case
         try:
             client = self._get_client()
             if timeout_s is not None:
@@ -338,7 +322,7 @@ class AnthropicService:
                 raise
             raise mapped from exc
 
-        if final.stop_reason is None:  # the stream ended early; the usage seen so far is partial
+        if final.stop_reason is None:  # stream ended early, usage so far is partial
             fail("stream_incomplete")
             raise AiUnavailable()
 

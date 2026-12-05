@@ -8,12 +8,12 @@ MIN_VISIBLE_WORDS = 3
 
 
 def normalise_cloze(text: str) -> str:
-    """Models number the second blank c2; every blank is c1 here."""
+    # models number the second blank c2, we use c1 for all of them
     return _ANY_INDEX.sub("{{c1::", text)
 
 
 def parse_cloze(text: str) -> list[str] | None:
-    """The hidden spans of a cloze card, or None if the text breaks the cloze rules."""
+    # None if the text breaks the cloze rules
     spans = [m.group(1).strip() for m in _SPAN.finditer(text)]
     if not 1 <= len(spans) <= MAX_SPANS:
         return None

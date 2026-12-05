@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import type { Citation } from "../../types/api";
 
-/** Renders [S<n>] as slide chips. Numbers that are not real sources are dropped. */
+// [S<n>] -> slide chips, drops numbers that aren't real sources
 export function AnswerText({ text, citations }: { text: string; citations: Citation[] }) {
   const byN = new Map(citations.map((c) => [c.n, c]));
   return (

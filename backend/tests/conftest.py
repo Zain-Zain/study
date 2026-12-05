@@ -50,7 +50,7 @@ REAL_DB = Path(__file__).resolve().parents[1] / "data" / "app.db"
 
 @pytest.fixture(scope="session", autouse=True)
 def _real_database_untouched():
-    """Fail the run if any test creates or modifies the developer's real database."""
+    # fail the run if a test touches the real db
 
     def stamp():
         return REAL_DB.stat().st_mtime_ns if REAL_DB.exists() else None
@@ -68,7 +68,7 @@ def db(factory):
 
 @pytest.fixture(autouse=True)
 def _reset_ai_service():
-    """The job handler's service is module-level; never let one test leak into the next."""
+    # the job service is module level, reset it between tests
     from app.services.slide_reading import set_ai_service
 
     yield
@@ -76,7 +76,7 @@ def _reset_ai_service():
 
 
 def pytest_collection_modifyitems(config, items):
-    """Live tests spend real credit, so they only run when asked for by name."""
+    # live tests cost real money so they only run when named
     if os.environ.get("LECTURE_STUDY_LIVE") == "1":
         return
     skip = pytest.mark.skip(reason="set LECTURE_STUDY_LIVE=1 and run with -m live")
@@ -87,7 +87,7 @@ def pytest_collection_modifyitems(config, items):
 
 @pytest.fixture(autouse=True)
 def _no_real_anthropic_client(request, monkeypatch):
-    """A normal test may only talk to a mock transport, never build a real client."""
+    # normal tests only get a mock transport, never a real client
     if request.node.get_closest_marker("live"):
         return
     from app.ai.service import AnthropicService
@@ -103,7 +103,7 @@ def _no_real_anthropic_client(request, monkeypatch):
 
 
 def _fake_embed(texts):
-    """Deterministic bag-of-words vectors; the real model is never loaded in tests."""
+    # fake bag of words vectors, the real model never loads in tests
     import re
     import zlib
 

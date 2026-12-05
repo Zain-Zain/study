@@ -79,7 +79,7 @@ def recover_interrupted_jobs(db: Session, max_attempts: int = 3) -> int:
                     lecture.status = "failed"
                     lecture.error = INTERRUPTED_MESSAGE
             else:
-                # Other jobs (reading, generating) never change the lecture's status.
+                # other jobs (reading, generating) don't change the lecture status
                 job.error = (
                     GENERATION_INTERRUPTED_MESSAGE
                     if job.type.startswith("generate_")

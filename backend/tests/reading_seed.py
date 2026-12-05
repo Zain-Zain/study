@@ -38,7 +38,7 @@ def seed_ready_lecture(
     text: str = "Gradient",
     size: tuple[int, int] = (1280, 720),
 ) -> int:
-    """A lecture with `flagged` image-heavy slides (1..flagged) then `plain` text slides."""
+    # `flagged` image heavy slides (1..flagged) then `plain` text slides
     with factory() as db:
         if other_user:
             user = User(email="other@example.com", monthly_budget_usd=1.0)

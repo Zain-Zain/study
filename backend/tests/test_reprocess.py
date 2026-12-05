@@ -33,7 +33,7 @@ def _run(client):
 
 
 def _read_lecture(client, tmp_path) -> int:
-    """A real extracted lecture whose two flagged slides were read by (fake) Claude."""
+    # real extracted lecture with two flagged slides read by fake claude
     factory, settings = client.app.state.session_factory, client.app.state.settings
     lecture_id, _ = seed_lecture(factory, settings, four_page_pdf(tmp_path / "a.pdf"))
     _run(client)

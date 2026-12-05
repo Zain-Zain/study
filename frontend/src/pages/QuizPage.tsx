@@ -117,7 +117,7 @@ export default function QuizPage() {
                   onSuccess: () => {
                     setConfirmingId(null);
                     setNotice(`Deleted '${quiz.title}'.`);
-                    noticeRegion.current?.focus(); // the row, and its Delete button, is gone
+                    noticeRegion.current?.focus(); // row + delete button are gone
                   },
                 })
               }

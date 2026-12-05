@@ -6,7 +6,7 @@ UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
 
 class OriginCheckMiddleware:
-    """CSRF guard: unsafe /api requests must come from our own host or a listed origin."""
+    # csrf: unsafe /api requests have to come from our host or an allowed origin
 
     def __init__(self, app, allowed: list[str]):
         self.app = app

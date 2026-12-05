@@ -21,7 +21,7 @@ import StudyPage from "./pages/StudyPage";
 import SubjectPage from "./pages/SubjectPage";
 import UsagePage from "./pages/UsagePage";
 
-// Logged-in visitors to /login or /signup (including right after submitting) go on to ?next.
+// logged in users on /login or /signup get sent on to ?next
 function AfterLogin() {
   const [params] = useSearchParams();
   return <Navigate to={safeNext(params.get("next"))} replace />;

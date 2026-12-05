@@ -13,7 +13,7 @@ _embedder: Callable[[list[str]], list] | None = None
 _model = None
 _model_lock = threading.Lock()
 _failed_at: float | None = None
-RETRY_AFTER_S = 600.0  # shortcut: a failed model load is not retried for 10 minutes; restart to force
+RETRY_AFTER_S = 600.0  # failed model load isn't retried for 10 min, restart to force it
 
 
 def set_embedder(fn: Callable[[list[str]], list] | None) -> None:
@@ -39,7 +39,7 @@ def _fastembed(texts: list[str]) -> list:
 
 
 def embed(texts: list[str]) -> list[bytes | None]:
-    """float32 bytes per text; all None if embedding is unavailable (BM25 still works)."""
+    # float32 bytes per text, all None if embeddings aren't available (bm25 still works)
     if not texts:
         return []
     try:

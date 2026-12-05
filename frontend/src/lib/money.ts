@@ -1,4 +1,4 @@
-/** Formats a decimal string from the API. Tiny amounts keep up to 4 decimals so they don't read as $0.00. */
+// tiny amounts get up to 4 decimals so they don't show as $0.00
 export function formatUsd(value: string): string {
   const n = Number(value);
   if (!Number.isFinite(n) || n === 0) return "$0.00";
@@ -8,10 +8,10 @@ export function formatUsd(value: string): string {
   return `$${text.replace(/(\.\d{2}\d*?)0+$/, "$1")}`;
 }
 
-// shortcut: fixed rate, not live; bump it if the pound moves a lot
+// hardcoded rate, update if the pound moves a lot
 export const USD_TO_GBP = 0.75;
 
-/** The API's USD amount shown in pounds. */
+// usd -> gbp
 export function formatGbp(usd: string): string {
   return formatUsd(String(Number(usd) * USD_TO_GBP)).replace("$", "£");
 }

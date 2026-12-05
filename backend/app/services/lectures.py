@@ -39,7 +39,7 @@ def get_lecture(db: Session, user: User, lecture_id: int) -> Lecture:
 
 
 def to_out(db: Session, lectures: list[Lecture]) -> list[LectureOut]:
-    """Build LectureOut rows with two grouped queries instead of two per lecture."""
+    # 2 grouped queries instead of 2 per lecture
     ids = [lecture.id for lecture in lectures]
     vision = {}
     read: dict[int, int] = {}
@@ -132,7 +132,7 @@ def rename_lecture(db: Session, user: User, lecture_id: int, title: str) -> Lect
 
 
 def reprocess_lecture(db: Session, user: User, lecture_id: int) -> LectureOut:
-    """Extract a lecture again (e.g. after extraction fixes). Cached readings come back free."""
+    # re-extract (e.g. after fixing extraction). cached readings are free
     lecture = get_lecture(db, user, lecture_id)
     busy = db.scalars(
         select(Job.id).where(

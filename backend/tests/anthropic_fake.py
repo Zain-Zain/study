@@ -31,7 +31,7 @@ def error_body(kind: str, message: str = "boom") -> dict:
 
 
 def sse_body(pieces, *, stop_reason="end_turn", input_tokens=100, output_tokens=20) -> str:
-    """A Messages streaming body: an SSE string built from the text pieces."""
+    # sse body built from the text pieces
     start = variant(content=[])
     start["stop_reason"] = None
     start["usage"] = {**start["usage"], "input_tokens": input_tokens, "output_tokens": 1}
@@ -51,7 +51,7 @@ def sse_body(pieces, *, stop_reason="end_turn", input_tokens=100, output_tokens=
 
 
 class FakeAnthropic:
-    """Queues responses for an httpx2.MockTransport and records what was sent."""
+    # queues responses for a MockTransport and records what got sent
 
     def __init__(self, *queued, hook=None):
         self.hook = hook  # called with the request body before each response

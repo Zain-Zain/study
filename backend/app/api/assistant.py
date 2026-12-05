@@ -84,7 +84,7 @@ def ask(
             for piece in answer.stream:
                 parts.append(piece)
                 yield _sse("delta", {"text": piece})
-            # The request session may be closed by now; store on a fresh one.
+            # request session might be closed by now, use a new one
             with factory() as fresh:
                 message_id, citations, removed = service.finish_answer(
                     fresh, conv.id, "".join(parts), answer.hits

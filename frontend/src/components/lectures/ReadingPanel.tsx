@@ -96,7 +96,7 @@ export function ReadingPanel({ lectureId }: { lectureId: number }) {
   }
 
   const canRead = unread > 0 && data.configured && !active;
-  // Starting the job checks the worst case, so that is what must fit in what's left.
+  // starting the job checks the worst case so that's what has to fit
   const tooBig = canRead && overBudget(data.worst_case_cost_usd, budget.remaining_usd);
 
   return (

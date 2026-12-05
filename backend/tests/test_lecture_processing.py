@@ -49,7 +49,7 @@ def test_graceful_stop_requeues_and_resume_does_not_duplicate(
     assert (
         run_pending_jobs(factory, settings, should_stop=lambda: True) == 0
     )  # nothing claimed
-    # Stop is first consulted by run_pending_jobs, then after page 1 in the handler.
+    # stop gets checked by run_pending_jobs first, then after page 1 in the handler
     state = {"n": 0}
 
     def stop_after_first_page() -> bool:

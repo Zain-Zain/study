@@ -5,7 +5,7 @@ import type { Dashboard } from "../../types/api";
 
 type Day = Dashboard["activity"][number];
 
-// Dates are plain calendar days, so parse and format them as UTC to avoid a day shift.
+// plain calendar days, use utc so they don't shift a day
 const parse = (date: string) => new Date(`${date}T00:00:00Z`);
 const fmt = (date: string, options: Intl.DateTimeFormatOptions) =>
   parse(date).toLocaleDateString(undefined, { ...options, timeZone: "UTC" });

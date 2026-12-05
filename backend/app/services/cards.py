@@ -19,7 +19,7 @@ def invalid_cloze() -> AppError:
 
 
 def _check(card_type: str, front: str, back: str) -> str:
-    """Validate a card and return its front, with cloze numbering normalised."""
+    # returns the front with cloze numbering fixed
     if card_type == "cloze":
         front = normalise_cloze(front)
         if parse_cloze(front) is None:

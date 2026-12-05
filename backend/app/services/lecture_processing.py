@@ -52,8 +52,8 @@ def process_lecture(
     try:
         lecture.status = "processing"
         lecture.error = None
-        # Remember paid-for readings by page number: it is the same file on reprocess,
-        # so the page is the same picture even if the cache key has since changed.
+        # keep paid readings by page number. same file on reprocess so same picture,
+        # even if the cache key changed since
         snapshot = {
             n: (text, description)
             for n, text, description in db.execute(
@@ -86,7 +86,7 @@ def process_lecture(
                     needs_vision=page.needs_vision,
                     has_image=render.ok,
                 )
-                # Readings Claude already paid for come back from the cache: no call, no usage.
+                # already paid readings come from the cache, no call.
                 cached = cache_get(db, user_id, reading_cache_key(lecture, number, model))
                 if cached is not None:
                     slide.vision_text = cached["text"]
@@ -119,7 +119,7 @@ def process_lecture(
                             f"Slide {number} is mostly images, so little text could be read.",
                         )
                     )
-                # After the last page there is nothing left to resume, so finish instead.
+                # nothing left to resume after the last page so just finish
                 if number < total and should_stop():
                     raise JobStopped
                 if not _exists(db, lecture_id):
@@ -144,7 +144,7 @@ def process_lecture(
         db.commit()
         try:
             reindex_lecture(db, lecture_id)
-        except Exception:  # search is optional; never fail the job over it
+        except Exception:  # search is optional, don't fail the job over it
             db.rollback()
             logger.exception("indexing lecture %s failed", lecture_id)
     except JobStopped:

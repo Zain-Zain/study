@@ -20,6 +20,6 @@ class Slide(Base):
     image_coverage: Mapped[float] = mapped_column(Float)
     needs_vision: Mapped[bool] = mapped_column(default=False, server_default="0")
     has_image: Mapped[bool] = mapped_column(default=False, server_default="0")
-    vision_text: Mapped[str | None] = mapped_column(Text)  # filled in Phase 4
+    vision_text: Mapped[str | None] = mapped_column(Text)  # from the vision pass
     vision_description: Mapped[str | None] = mapped_column(Text)
     vision_error: Mapped[str | None] = mapped_column(Text)

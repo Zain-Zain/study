@@ -4,7 +4,7 @@ import { SlideChips } from "./SlideChips";
 
 const CLOZE = /\{\{c\d+::([\s\S]*?)\}\}/g;
 
-/** With `hidden`, each cloze span shows as a blank until the answer is revealed. */
+// hidden = cloze spans are blanks until revealed
 export function ClozeText({ text, hidden = false }: { text: string; hidden?: boolean }) {
   const parts: ReactNode[] = [];
   let last = 0;

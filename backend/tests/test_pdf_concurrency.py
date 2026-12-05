@@ -12,7 +12,7 @@ REAL = [PRIVATE / "LinearRegression_NQ2k25.pdf", PRIVATE / "ClassificationLR.pdf
 
 
 def _hammer(pdfs: list[Path], out_root: Path, expected_pages: list[int], renders: int):
-    """One thread renders in a loop while another inspects continuously."""
+    # one thread renders in a loop while another inspects
     errors: list[str] = []
     stop = threading.Event()
 

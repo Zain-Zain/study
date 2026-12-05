@@ -106,7 +106,7 @@ def test_budget_stops_midway(factory, keyed):
         user = ensure_local_user(db, keyed.user_monthly_budget_usd)
         worst = reading_state(db, keyed, service, user, db.get(Lecture, lecture_id)).worst_case_usd / 4
     job_id = start(factory, keyed, service, lecture_id)
-    # Seed spend after the start check: room for 2 calls, not a third.
+    # seed spend after the start check, room for 2 calls not 3
     seeded = Decimal("0.5")
     cap = seeded + worst + OK_COST * Decimal("1.5")
     keyed.app_monthly_budget_usd = float(cap)

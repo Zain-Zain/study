@@ -27,15 +27,13 @@ interface BlockProps {
   kind: GenerationKind;
   lectureId: number;
   params: GenerationParams;
-  /** What goes in the POST body. */
+  // POST body
   body: () => Record<string, unknown>;
-  /** The confirm question, without the money. */
   question: string;
   buttonLabel: string;
   options?: ReactNode;
-  /** Wording for a finished job. */
   done: (job: GenerationJob) => ReactNode;
-  /** Set when something else stops the button, such as a deck that hasn't loaded. */
+  // e.g. deck hasn't loaded yet
   blocked?: boolean;
   anyActive: boolean;
   onEstimate: (kind: GenerationKind, job: GenerationJob | null | undefined) => void;
@@ -64,7 +62,7 @@ function Block({
   const refocus = useRef(false);
 
   const data: GenerationEstimate | undefined = estimate.data;
-  // Showing the last answer while a new one loads; its numbers belong to other settings.
+  // showing the old estimate while the new one loads, numbers are for the old settings
   const stale = estimate.isPlaceholderData;
   const job = data?.job ?? null;
   const active = isGenerationActive(job);
@@ -80,7 +78,7 @@ function Block({
     }
   }, [confirming]);
 
-  // When this kind's job finishes, whatever it made should show up everywhere.
+  // when the job finishes refresh everything it made
   const wasActive = useRef(false);
   useEffect(() => {
     if (wasActive.current && !active) {

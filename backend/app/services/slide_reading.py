@@ -56,7 +56,7 @@ READ_JOB = "read_slides"
 OPERATION = "slide_vision"
 _FALLBACK_SIZE = (1280, 720)
 
-# Failures that end the whole job rather than one slide.
+# these fail the whole job, not just one slide
 _STOPPING = (
     AiNotConfigured,
     AiAuthFailed,
@@ -119,7 +119,7 @@ def _directory(settings: Settings, lecture: Lecture) -> Path:
 def _costs(
     db: Session, settings: Settings, user: User, lecture: Lecture, slides: list[Slide]
 ) -> tuple[Decimal, Decimal]:
-    """(typical, worst case) USD for these slides; slides already cached cost nothing."""
+    # (typical, worst case) usd. cached slides are free
     model = settings.anthropic_model
     if pricing.price_for(model) is None:
         return Decimal(0), Decimal(0)
@@ -366,6 +366,6 @@ def read_slides(
     _end_job(db, job_id, "done")
     try:
         reindex_lecture(db, lecture_id)
-    except Exception:  # search is optional; never fail the job over it
+    except Exception:  # search is optional, don't fail the job over it
         db.rollback()
         logger.exception("indexing lecture %s failed", lecture_id)

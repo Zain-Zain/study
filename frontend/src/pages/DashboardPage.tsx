@@ -29,9 +29,7 @@ function Section({ title, aside, children, i }: { title: ReactNode; aside?: Reac
 }
 
 const rowLink = "underline-offset-3 decoration-line-strong hover:underline";
-/** Hairline-divided list, no box around it. */
 const rules = "divide-y divide-line border-y border-line";
-/** Solid ink button for starting a study session. */
 const studyButton =
   "inline-flex min-h-8 items-center justify-center rounded-sm border border-accent bg-accent px-3 text-sm font-medium text-paper transition-colors duration-150 hover:opacity-90";
 
@@ -89,7 +87,7 @@ function Activity({ activity }: { activity: Dashboard["activity"] }) {
   );
 }
 
-/** Approved cards split into due, new and the rest, with the numbers spelled out next to it. */
+// approved cards split into due / new / rest
 function DeckProgress({ deck }: { deck: Dashboard["decks"][number] }) {
   const total = Math.max(deck.approved_count, deck.due_count + deck.new_count);
   const pct = (n: number) => `${total > 0 ? (n / total) * 100 : 0}%`;
@@ -127,7 +125,7 @@ function Decks({ decks }: { decks: Dashboard["decks"] }) {
                 <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-ink-muted">
                   <span>{deck.subject_name}</span>
                   {deck.draft_count > 0 ? (
-                    // The deck page opens on its Drafts tab by default.
+                    // deck page defaults to drafts
                     <Link to={`/library/decks/${deck.id}`} className="link text-ink-muted">
                       {deck.draft_count} to review
                     </Link>
@@ -154,7 +152,6 @@ function Decks({ decks }: { decks: Dashboard["decks"] }) {
   );
 }
 
-/** Title on the first line, then quiet metadata: where it lives and when. */
 function Meta({ items }: { items: (string | null | undefined)[] }) {
   return (
     <p className="mt-0.5 flex min-w-0 gap-x-3 text-xs text-ink-muted">
@@ -260,7 +257,7 @@ function RecentChats() {
   );
 }
 
-/** The real path from nothing to studying, ticked off from what actually exists. */
+// checklist from nothing to studying, based on what exists
 function GettingStarted({ d }: { d: Dashboard }) {
   const subjects = list(useSubjects().data);
   const lectures = useAllLectures().flatMap((s) => list(s.lectures));

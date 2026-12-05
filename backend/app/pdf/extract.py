@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pdfplumber
 
-# pdfminer logs routine font/colour-space notices at WARNING for real-world PDFs.
+# pdfminer spams font warnings on normal pdfs
 logging.getLogger("pdfminer").setLevel(logging.ERROR)
 
 MIN_CHARS = 60
@@ -41,9 +41,7 @@ class PageExtract:
 
 
 def _item_text(text: str) -> str | None:
-    """The bullet text if this line starts a list item (glyph or number), else None.
-
-    A glyph is dropped; a number stays, so "1. Load the data" keeps its order."""
+    # bullet text if the line starts a list item. glyphs get dropped, numbers stay ("1. Load the data")
     text = text.strip()
     glyph = BULLET_RE.match(text + " ")
     if glyph:
@@ -100,7 +98,7 @@ def _is_mono(chars: list[dict]) -> bool:
 
 
 def _cluster_levels(x0s: list[float]) -> dict[float, int]:
-    """Rank bullet x0 values, merging those within BULLET_CLUSTER_PT of the previous one."""
+    # x0 values within BULLET_CLUSTER_PT of the previous one get merged
     levels: dict[float, int] = {}
     level, previous = -1, None
     for x in sorted(set(x0s)):
@@ -188,17 +186,15 @@ def _extract_page(page) -> PageExtract:
 
 
 def _is_slide_number(page, box: dict) -> bool:
-    """A box of only digits in the bottom FOOTER_ZONE of the page is a slide number."""
+    # digits only, in the footer zone = slide number
     text = box["text"].strip()
     footer_top = page.bbox[3] - (page.bbox[3] - page.bbox[1]) * FOOTER_ZONE
     return text.isdigit() and box["top"] >= footer_top
 
 
 def _split_heading(lines: list[dict], chars: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Split the heading box into its title lines and the rest.
-
-    The title is the leading lines at (about) the box's largest char size, up to the first bullet.
-    pdfminer sometimes puts the title and its bullets in one box."""
+    # pdfminer sometimes puts the title and its bullets in one box so split them.
+    # title = leading lines at the biggest char size, up to the first bullet
 
     def line_size(line: dict) -> float:
         sized = [c["size"] for c in chars if c["text"].strip() and _centre_in(c, _box_bbox(line))]
@@ -241,7 +237,7 @@ def _find_heading(page, kept: list[dict], box_chars: dict, chars: list[dict]) ->
 
 
 def _continues(line: dict, bullet_x0: float, bullet_bottom: float) -> bool:
-    """Is this line (first of a new box) the wrapped tail of the bullet above it?"""
+    # is this line (first of a new box) the wrapped end of the bullet above?
     return (
         0 < line["x0"] - bullet_x0 <= CONTINUATION_MAX_INDENT_PT
         and abs(line["top"] - bullet_bottom) <= BOX_JOIN_GAP_PT
@@ -250,8 +246,7 @@ def _continues(line: dict, bullet_x0: float, bullet_bottom: float) -> bool:
 
 @dataclass
 class _OpenBullet:
-    """A bullet that later lines may still continue (pdfminer sometimes splits a wrapped
-    bullet into two overlapping text boxes, so this carries across boxes)."""
+    # pdfminer sometimes splits a wrapped bullet into two overlapping boxes, so this carries across
 
     block: dict
     x0: float
@@ -305,8 +300,7 @@ def _clean_rows(rows: list[list[str | None]]) -> list[list[str]]:
 
 
 def _real_tables(page) -> list[tuple[tuple[float, float, float, float], list[list[str]]]]:
-    """Tables worth keeping: all-empty rows removed, then at least 2 rows, 2 columns and
-    half the cells filled. Sparse or false grids are discarded so their text stays as text."""
+    # drop empty rows, then need 2+ rows, 2+ cols and half the cells filled. otherwise it stays as text
     found = []
     for table in page.find_tables():
         rows = [r for r in _clean_rows(table.extract()) if any(r)]
@@ -320,7 +314,7 @@ def _real_tables(page) -> list[tuple[tuple[float, float, float, float], list[lis
 
 
 def _covered_by_table(box: dict, table) -> bool:
-    """A box is table text only if it sits in the table and its words are in the cells."""
+    # only table text if it's inside the table and the words are in the cells
     bbox, rows = table
     if not _centre_in(box, bbox):
         return False

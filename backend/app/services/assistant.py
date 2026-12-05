@@ -60,7 +60,7 @@ def _source(n: int, hit: Hit) -> dict:
 
 
 def clean_citations(text: str, hits: list[Hit]) -> tuple[str, list[dict], list[int]]:
-    """Drop `[S<n>]` markers outside 1..len(hits); return the text, valid citations, removed ns."""
+    # drop [S<n>] markers that don't match a hit
     removed: list[int] = []
     cited: list[int] = []
 
@@ -79,7 +79,7 @@ def clean_citations(text: str, hits: list[Hit]) -> tuple[str, list[dict], list[i
 
 
 def _history(messages: list[Message]) -> list[dict]:
-    """The API needs the first turn to be the user's and roles to alternate."""
+    # api needs the first turn to be the user and roles to alternate
     out: list[dict] = []
     for m in messages:
         if not out and m.role != "user":
@@ -102,7 +102,7 @@ def start_answer(
     db: Session, ai: AnthropicService, user: User, conv: Conversation,
     question: str,
 ) -> Answer:
-    """Every check that can fail runs here, before anything is stored or streamed."""
+    # everything that can fail runs here, before anything gets stored or streamed
     ensure_indexed(db, user)
     scope = _scope(user, conv.subject_id, conv.lecture_id)
     if not db.scalar(select(func.count()).select_from(Chunk).where(*scope)):

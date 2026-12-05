@@ -27,7 +27,7 @@ class JobWorker:
         self._task = asyncio.create_task(self._run(), name="job-worker")
 
     def notify(self) -> None:
-        """Wake the loop; safe to call from any thread."""
+        # safe to call from any thread
         loop, wake = self._loop, self._wake
         if loop is None or wake is None:
             return
@@ -37,7 +37,7 @@ class JobWorker:
             pass
 
     async def stop(self, timeout: float = 10) -> bool:
-        """Stop the loop; False if a job was still running when the timeout hit."""
+        # False if a job was still running when it timed out
         self._stopping.set()
         if self._wake is not None:
             self._wake.set()

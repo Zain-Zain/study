@@ -7,7 +7,7 @@ MAX_SLIDE_CHARS = GROUP_MAX_INPUT_TOKENS * 3
 
 
 def slide_generation_text(slide) -> str:
-    """What the model sees for one slide: text, then vision text, then a picture note."""
+    # text, then vision text, then a picture note
     parts = []
     if (slide.text or "").strip():
         parts.append(slide.text.strip())

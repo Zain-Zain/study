@@ -3,21 +3,18 @@ import { Button } from "../ui/Button";
 import { overBudget, tooBigMessage } from "./budget";
 
 interface Props {
-  /** The question, usually with the estimate in it. */
   message: ReactNode;
   worstCaseUsd: string;
   remainingUsd: string;
   onConfirm: () => void;
   onCancel: () => void;
   pending?: boolean;
-  /** Disables Confirm only, for example while the estimate is out of date. */
+  // only disables confirm, e.g. while the estimate is stale
   confirmDisabled?: boolean;
   confirmLabel?: string;
-  /** The caller's status region. It takes focus after confirming, since the Confirm button goes away. */
+  // gets focus after confirming since the confirm button disappears
   statusRef: RefObject<HTMLElement | null>;
-  /** Overrides the over-budget wording. */
   tooBigText?: string;
-  /** Id for the over-budget text, so a button can point at it. */
   tooBigId?: string;
 }
 

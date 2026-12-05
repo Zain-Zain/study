@@ -8,7 +8,7 @@ _QUANTUM = Decimal("0.000001")
 
 @dataclass(frozen=True)
 class ModelPrice:
-    """USD per million tokens."""
+    # usd per million tokens
 
     input: Decimal
     output: Decimal
@@ -70,7 +70,7 @@ def text_tokens(text: str) -> int:
 def estimate_usd(
     model: str, input_tokens: int, output_tokens: int, cache_write: bool = False
 ) -> Decimal:
-    """Worst-case cost of a call; `cache_write` prices the input at the 5-minute cache-write rate."""
+    # worst case cost. cache_write prices the input at the 5 min cache write rate
     if cache_write:
         return cost_usd(
             model,

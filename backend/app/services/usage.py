@@ -71,7 +71,6 @@ def check_hourly_limit(db: Session, settings: Settings, user: User) -> None:
 
 
 def usage_figures(model: str, usage: dict | None) -> dict:
-    """Token counts and cost for a usage dict, as record_usage stores them."""
     u = usage or {}
     input_tokens = u.get("input_tokens") or 0
     output_tokens = u.get("output_tokens") or 0
@@ -189,7 +188,7 @@ def cache_put(
 
 
 def effective_budget(db: Session, settings: Settings, user: User) -> dict[str, Decimal]:
-    """The cap that bites first this month: the global one, or the user's when it is tighter."""
+    # whichever cap is lower this month, global or the user's
     since, until = month_bounds(utcnow())
     cap = Decimal(str(settings.app_monthly_budget_usd))
     spent = spent_usd(db, since=since, until=until)

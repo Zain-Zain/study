@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { WELCOME_KEY, useSignOut } from "../../services/auth";
 import { Button } from "../ui/Button";
 
-/** Shown right after you log in or sign up, until you say yes. No logs you out and leaves. */
+// shows after login/signup until you say yes. no logs you out
 export function WelcomeNotice() {
   const [open, setOpen] = useState(() => sessionStorage.getItem(WELCOME_KEY) === "1");
   const yes = useRef<HTMLButtonElement>(null);

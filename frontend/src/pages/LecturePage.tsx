@@ -122,7 +122,7 @@ export default function LecturePage() {
   const { hash } = useLocation();
   const scrolledTo = useRef<string | null>(null);
 
-  // A slide chip elsewhere links here as #slide-N; scroll there once the slides are on the page.
+  // slide chips link to #slide-N, scroll there once slides load
   useEffect(() => {
     if (!slides.data || !/^#slide-\d+$/.test(hash) || scrolledTo.current === hash) return;
     const el = document.getElementById(hash.slice(1));

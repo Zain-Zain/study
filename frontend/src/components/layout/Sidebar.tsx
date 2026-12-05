@@ -18,7 +18,7 @@ const row = "flex h-8 items-center gap-2 rounded-sm px-2.5 text-sm transition-co
 const navClass = ({ isActive }: { isActive: boolean }) =>
   `${row} ${isActive ? "bg-ink/[0.07] font-medium text-ink" : "text-ink-muted hover:bg-ink/[0.04] hover:text-ink"}`;
 
-/** Cards waiting today, shown next to Study. Hidden until the dashboard has loaded. */
+// count next to Study, hidden until the dashboard loads
 function DueCount() {
   const d = useDashboard().data;
   const n = d && typeof d.due_count === "number" ? d.due_count + d.new_count : 0;

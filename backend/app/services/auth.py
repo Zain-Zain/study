@@ -19,7 +19,7 @@ _DUMMY_HASH = _hasher.hash("not-a-real-password")
 WINDOW_S = 15 * 60
 EMAIL_LIMIT, IP_LIMIT = 5, 20
 
-# shortcut: per process, in memory; move to the DB if there's ever more than one instance.
+# TODO in memory per process, move to the db if there's ever more than one instance
 _failures: dict[str, deque[float]] = defaultdict(deque)
 
 

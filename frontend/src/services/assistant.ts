@@ -33,7 +33,7 @@ export function useDeleteConversation() {
   });
 }
 
-/** Every lecture, grouped by subject, for the scope select. */
+// lectures grouped by subject for the scope select
 export function useAllLectures() {
   const subjects = useSubjects();
   const lectures = useQueries({

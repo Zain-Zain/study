@@ -4,7 +4,7 @@ _ai: AnthropicService | None = None
 
 
 def set_ai_service(service: AnthropicService | None) -> None:
-    """Job handlers don't get the request, so the lifespan hands them the service."""
+    # job handlers don't get the request so the lifespan passes the service in
     global _ai
     _ai = service
 

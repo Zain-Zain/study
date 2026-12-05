@@ -48,7 +48,7 @@ def test_key_whitespace_stripped():
 
 
 def test_fixture_settings_never_see_a_real_key(settings, monkeypatch):
-    # backend/.env may hold a real key; the fixture must never pick it up.
+    # backend/.env might have a real key, fixture shouldn't pick it up
     assert settings.anthropic_api_key is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-from-env")
     forced = Settings(_env_file=None, anthropic_api_key=None)
