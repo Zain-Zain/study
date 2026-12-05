@@ -1,5 +1,3 @@
-"""mirrors lecture folders to r2. local disk is just a cache, does nothing without r2_bucket"""
-
 import os
 import shutil
 import threading

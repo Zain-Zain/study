@@ -35,9 +35,6 @@ T = TypeVar("T", bound=BaseModel)
 
 
 def _has_pending_writes(db: Session) -> bool:
-    # sqlite only allows one writer so the usage row (own session) would block on these.
-    # checked directly because flush/commit events get out of sync after a savepoint
-    # rollback or close() without commit
     if db.new or db.dirty or db.deleted:
         return True
     if not db.in_transaction():
@@ -213,7 +210,7 @@ class AnthropicService:
             )
         except anthropic.AnthropicError as exc:
             mapped = self._map_error(exc)
-            # timeouts/dropped connections might still be billed so book the worst case.
+            # timeouts/dropped connections might still be billed so book the worst case
             # other errors never reached the model
             estimated = isinstance(exc, anthropic.APIConnectionError)
             self._record(**ctx, usage=None, latency_ms=elapsed_ms(), status="error",
@@ -264,7 +261,7 @@ class AnthropicService:
         estimated_input_tokens: int,
         timeout_s: float | None = None,
     ) -> Iterator[str]:
-        # checks run before the first byte so callers can still return a normal error.
+        # checks run before the first byte so callers can still return a normal error
         # usage is booked once when the stream ends or fails
         self._preflight(db, user, estimated_input_tokens, max_tokens)
         return self._stream(

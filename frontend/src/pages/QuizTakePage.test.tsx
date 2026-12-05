@@ -18,7 +18,7 @@ const question = (id: number) => ({
   source_slides: [id],
 });
 
-// Question n's correct option is index (n - 1) % 4, so answering option 1 is right only for question 1.
+// question n's correct option is index (n - 1) % 4, so answering option 1 is right only for question 1
 const correctIndex = (qid: number) => (qid - 1) % 4;
 
 describe("QuizTakePage", () => {

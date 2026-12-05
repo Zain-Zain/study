@@ -95,12 +95,12 @@ def test_streak_broken_two_days_ago(client, factory, clock):
 
 
 def test_streak_across_utc_midnight_in_la(client, factory, clock):
-    # 05:00 UTC Nov 27 is 21:00 Nov 26 in LA; 02:00 UTC Nov 27 is 18:00 Nov 26 too.
+    # 05:00 UTC Nov 27 is 21:00 Nov 26 in LA; 02:00 UTC Nov 27 is 18:00 Nov 26 too
     clock["now"] = datetime(2026, 11, 27, 5, 0, tzinfo=UTC)
     did = setup_deck(client)
     cid = add(factory, client, did)
-    review(factory, client, cid, datetime(2026, 11, 27, 2, 0, tzinfo=UTC))  # Nov 26 local
-    review(factory, client, cid, datetime(2026, 11, 26, 3, 0, tzinfo=UTC))  # Nov 25 local
+    review(factory, client, cid, datetime(2026, 11, 27, 2, 0, tzinfo=UTC))  # nov 26 local
+    review(factory, client, cid, datetime(2026, 11, 26, 3, 0, tzinfo=UTC))  # nov 25 local
     la = dash(client, tz=LA).json()
     assert la["streak_days"] == 2 and la["reviewed_today"] == 1
     assert la["activity"][-1] == {"date": "2026-11-26", "reviews": 1, "quiz_answers": 0}

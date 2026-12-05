@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-/* dark only, same colours as personal-api. blue = stuff that needs you (due, streak, grid, focus) */
 @theme {
   --color-sidebar: #000000;
   --color-paper: #000000;
@@ -26,7 +25,6 @@
   --font-display: "Google Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
-  /* controls 6px, containers 8px, dialogs 12px */
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 6px;
@@ -38,7 +36,6 @@
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-/* fade in sections one after another */
 @keyframes rise {
   from {
     opacity: 0;
@@ -89,7 +86,6 @@
   }
 }
 
-/* inputs */
 @utility field {
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-line);
@@ -116,7 +112,6 @@
   }
 }
 
-/* inline text links */
 @utility link {
   color: var(--color-ink);
   text-decoration: underline;
@@ -128,7 +123,6 @@
   }
 }
 
-/* bordered box */
 @utility panel {
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-line);
@@ -136,7 +130,6 @@
   box-shadow: var(--shadow-xs);
 }
 
-/* section heading */
 @utility section-title {
   font-size: var(--text-sm);
   line-height: var(--text-sm--line-height);

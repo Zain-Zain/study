@@ -44,7 +44,6 @@ def seed_lecture(factory, client, title="Lecture one"):
 
 
 def seed_cards(factory, client, did, lecture_id, specs):
-    """specs: (status, support, first_slide)"""
     uid = client.app.state.local_user_id
     with factory() as db:
         for status, support, slide in specs:

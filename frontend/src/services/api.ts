@@ -42,7 +42,7 @@ export async function toApiError(response: Response): Promise<ApiError> {
 }
 
 let onUnauthorized: () => void = () => {};
-// App sets what a 401 does mid session (clear cache, go to /login)
+// app sets what a 401 does mid session (clear cache, go to /login)
 export function setUnauthorizedHandler(fn: () => void) {
   onUnauthorized = fn;
 }

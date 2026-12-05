@@ -54,7 +54,7 @@ export function ActivityGrid({ activity }: { activity: Dashboard["activity"] }) 
       <div ref={scroller} className="overflow-x-auto pb-1">
         <div className="grid min-w-[38rem] grid-cols-[1.75rem_1fr] gap-x-2">
           <div />
-          {/* same columns as the cells below, so each label starts exactly over its week */}
+          {}
           <div aria-hidden className="mb-1.5 grid gap-x-[3px] text-xs text-ink-faint" style={cols}>
             {months.map((m) => (
               <span key={m.col} className="row-start-1 whitespace-nowrap" style={{ gridColumnStart: m.col + 1 }}>

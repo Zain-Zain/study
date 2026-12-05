@@ -1,4 +1,3 @@
-"""sm-2 scheduling, pure functions, no db"""
 import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta

@@ -86,7 +86,7 @@ def process_lecture(
                     needs_vision=page.needs_vision,
                     has_image=render.ok,
                 )
-                # already paid readings come from the cache, no call.
+                # already paid readings come from the cache, no call
                 cached = cache_get(db, user_id, reading_cache_key(lecture, number, model))
                 if cached is not None:
                     slide.vision_text = cached["text"]

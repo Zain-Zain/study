@@ -1,5 +1,3 @@
-"""shared job error text. no imports so the queue and the handlers can both use it"""
-
 READ_ERROR = "We couldn't read this PDF. Try uploading it again."
 
 

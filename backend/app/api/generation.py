@@ -25,7 +25,7 @@ QUIZ_COUNTS = (5, 10, 20)
 
 
 def _count(value: int, allowed: tuple[int, ...]) -> int:
-    # Literal[int] would reject "10" so check by hand
+    # literal[int] would reject "10" so check by hand
     if value not in allowed:
         raise AppError(
             422,

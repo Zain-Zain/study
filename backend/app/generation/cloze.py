@@ -13,7 +13,7 @@ def normalise_cloze(text: str) -> str:
 
 
 def parse_cloze(text: str) -> list[str] | None:
-    # None if the text breaks the cloze rules
+    # none if the text breaks the cloze rules
     spans = [m.group(1).strip() for m in _SPAN.finditer(text)]
     if not 1 <= len(spans) <= MAX_SPANS:
         return None

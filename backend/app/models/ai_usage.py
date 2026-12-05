@@ -25,7 +25,7 @@ class AiUsage(Base):
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
     cost_estimated: Mapped[bool] = mapped_column(
         Boolean, default=False, server_default="0"
-    )  # true when the call died mid-flight and cost_usd is the worst-case estimate
+    )
     latency_ms: Mapped[int]
     status: Mapped[str] = mapped_column(String(16))  # ok | refused | bad_output | error
     error_code: Mapped[str | None] = mapped_column(String(40))

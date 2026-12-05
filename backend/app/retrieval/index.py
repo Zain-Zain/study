@@ -70,7 +70,7 @@ def ensure_indexed(db: Session, user: User) -> None:
         )
     ).all()
     for lecture_id in ids:
-        if lecture_id in _attempted:  # already tried in this process (maybe 0 chunks), don't redo it every ask
+        if lecture_id in _attempted:
             continue
         reindex_lecture(db, lecture_id)
         _attempted.add(lecture_id)

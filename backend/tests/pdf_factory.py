@@ -1,5 +1,3 @@
-"""reportlab helpers to make small lecture pdfs for tests"""
-
 from collections.abc import Callable, Sequence
 from pathlib import Path
 

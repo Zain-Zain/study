@@ -193,7 +193,7 @@ def _is_slide_number(page, box: dict) -> bool:
 
 
 def _split_heading(lines: list[dict], chars: list[dict]) -> tuple[list[dict], list[dict]]:
-    # pdfminer sometimes puts the title and its bullets in one box so split them.
+    # pdfminer sometimes puts the title and its bullets in one box so split them
     # title = leading lines at the biggest char size, up to the first bullet
 
     def line_size(line: dict) -> float:

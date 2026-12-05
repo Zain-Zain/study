@@ -37,7 +37,7 @@ class JobWorker:
             pass
 
     async def stop(self, timeout: float = 10) -> bool:
-        # False if a job was still running when it timed out
+        # false if a job was still running when it timed out
         self._stopping.set()
         if self._wake is not None:
             self._wake.set()

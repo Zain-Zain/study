@@ -29,7 +29,7 @@ def test_bounds_in_la():
 
 
 def test_bounds_on_dst_change_day():
-    # London clocks go back on 25 Oct 2026, so that local day is 25 hours long
+    # london clocks go back on 25 Oct 2026, so that local day is 25 hours long
     now = datetime(2026, 10, 25, 12, 0, tzinfo=UTC)
     start, end = local_day_bounds(now, ZoneInfo("Europe/London"))
     assert start == datetime(2026, 10, 24, 23, 0, tzinfo=UTC)
